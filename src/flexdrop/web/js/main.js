@@ -5,6 +5,7 @@ import { Checkout } from './checkout.js';
 import { Engine } from './engine.js';
 import { SandboxMcp } from './mcp.js';
 import { CampusMap } from './map.js';
+import { Tour } from './tour.js';
 import { Ops } from './ops.js';
 import { Results } from './results.js';
 import { fmtTime, toast } from './util.js';
@@ -102,18 +103,18 @@ function setupClock(engine) {
   document.getElementById('btn-tick5').addEventListener('click', step(5));
   demand.addEventListener('change', () => { engine.demandRate = Number(demand.value); });
   engine.onAutoError = (err) => toast(`Auto-run stopped: ${err.message}`, 'err');
-  // the button follows the engine, so auto-run started from the checkout shows up here too
+  // Auto is a guided tour: it restarts from the student checkout and explains each screen
+  const tour = new Tour(engine);
   const syncAuto = () => {
-    autoBtn.textContent = engine.auto ? '⏸ Pause' : '▶ Auto';
-    autoBtn.classList.toggle('running', Boolean(engine.auto));
+    const on = tour.running;
+    autoBtn.textContent = on ? '⏸ Stop tour' : '▶ Auto';
+    autoBtn.classList.toggle('running', on);
   };
-  engine.onChange(syncAuto);
+  tour.onStart = syncAuto;
+  tour.onEnd = syncAuto;
   syncAuto();
-  autoBtn.addEventListener('click', () => {
-    const on = !engine.auto;
-    engine.setAuto(on);
-    if (on) toast('Auto-run: 1 simulated minute every 1.5 s with student demand', 'ok');
-  });
+  autoBtn.title = 'Play a guided walkthrough from the student checkout';
+  autoBtn.addEventListener('click', () => (tour.running ? tour.stop() : tour.start()));
 }
 
 /**
@@ -220,6 +221,13 @@ async function setupMapViews(engine) {
     }
     return loading;
   };
+
+  // Build the 3D world quietly while the student is still on checkout, so Operations opens instantly.
+  const warm = () => {
+    if (can3d && !scene && !loading) ensureScene();
+  };
+  if ('requestIdleCallback' in window) window.requestIdleCallback(() => setTimeout(warm, 1200), { timeout: 4000 });
+  else setTimeout(warm, 3000);
 
   btn3d.addEventListener('click', () => !btn3d.disabled && show('3d'));
   btn2d.addEventListener('click', () => show('2d'));

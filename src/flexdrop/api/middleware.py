@@ -48,6 +48,15 @@ class HttpMetrics:
         )
 
 
+def static_cache_policy(path: str) -> str | None:
+    """Browsers may keep fonts, images and libraries for a week; code and pages are revalidated (ETag)."""
+    if path.startswith(("/app/vendor/", "/app/fonts/", "/app/img/")):
+        return "public, max-age=604800"
+    if path.endswith((".js", ".css", ".html")) or path in ("/app", "/app/"):
+        return "no-cache"
+    return None
+
+
 def install_middleware(app: FastAPI, max_request_bytes: int, metrics: HttpMetrics) -> None:
     @app.middleware("http")
     async def _middleware(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
@@ -78,6 +87,9 @@ def install_middleware(app: FastAPI, max_request_bytes: int, metrics: HttpMetric
                 response.headers["Content-Security-Policy"] = DOCS_CSP
             elif request.url.path == "/app" or request.url.path.startswith("/app/"):
                 response.headers["Content-Security-Policy"] = APP_CSP
+                cache = static_cache_policy(request.url.path)
+                if cache and response.status_code in (200, 304):
+                    response.headers["Cache-Control"] = cache
             log.info(
                 "request",
                 extra={

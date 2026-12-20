@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CollectorRegistry
+from starlette.middleware.gzip import GZipMiddleware
 
 from flexdrop import __version__
 from flexdrop.api.errors import install_error_handlers
@@ -62,6 +63,7 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
     app.state.http_metrics = HttpMetrics(registry)
 
     install_middleware(app, settings.max_request_bytes, app.state.http_metrics)
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
     install_error_handlers(app)
     for r in (health.router, catalog.router, orders.router, dispatch.router, views.router, admin.router):
         app.include_router(r)

@@ -193,14 +193,14 @@ function parcel(label, color) {
       c.roundRect(0, 0, w, h, 18);
       c.fill();
       c.fillStyle = '#6e2c04';
-      c.font = `800 ${label.length > 7 ? 40 : 52}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
+      c.font = `800 ${label.length > 7 ? 40 : 52}px "Urbanist", "Segoe UI", sans-serif`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(label, w / 2, h / 2 + 3);
       done();
     };
     write();
-    document.fonts?.load('800 40px "Plus Jakarta Sans"').then(write);
+    document.fonts?.load('800 40px "Urbanist"').then(write);
   });
   tag.position.set(0, -0.06, 0.245);
   g.add(tag);

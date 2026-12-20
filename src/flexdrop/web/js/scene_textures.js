@@ -28,7 +28,7 @@ export const CUISINES = [
   [/pizza|pasta/i, 'Pizza · Italian', 'pizza'],
   [/kitchen|family|hotel/i, 'Multi-cuisine · Family dining', 'bowl'],
 ];
-export const SWIGGY_ORANGE = '#fc8019';
+export const SWIGGY_ORANGE = '#ff5200';
 export const INSTAMART_BLUE = '#1f4fd1';
 export const BRAND_COLORS = ['#e4572e', '#2a9d8f', '#e9a03b', '#8338ec', '#d62868', '#1d7fc1', '#3a9d3a', '#c0392b'];
 

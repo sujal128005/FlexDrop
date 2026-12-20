@@ -18,6 +18,7 @@
     if (done) return;
     done = true;
     box.classList.add('out');
+    window.dispatchEvent(new Event('fd-intro-end'));
     setTimeout(() => { scene?.dispose(); box.remove(); }, 450);
   };
   box.addEventListener('click', close);
@@ -40,6 +41,8 @@
       box.dataset.ready = '1';
       return;
     }
+    let stopSound = () => {};
+    import('./intro_sound.js').then((m) => { if (!done) stopSound = m.playIntroSound(); }).catch(() => {});
     let start = null;
     const frame = (now) => {
       if (done) return;

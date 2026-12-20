@@ -25,7 +25,7 @@ function barChart(title, rows, format, note) {
     const w = ((width - labelW - 70) * r.value) / max;
     chart.append(
       svg('text', { x: 0, y: y + 17, 'font-size': 12, fill: '#3d4352' }, r.label),
-      svg('rect', { x: labelW, y, width: Math.max(2, w), height: 22, rx: 5, fill: r.highlight ? '#fc8019' : '#cbd2dd' }),
+      svg('rect', { x: labelW, y, width: Math.max(2, w), height: 22, rx: 5, fill: r.highlight ? '#ff5200' : '#cbd2dd' }),
       svg('text', { x: labelW + w + 6, y: y + 16, 'font-size': 12, 'font-weight': r.highlight ? 700 : 400, fill: '#1b1f2a' }, format(r.value)),
     );
   });

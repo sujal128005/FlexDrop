@@ -382,7 +382,7 @@ export class Checkout {
       el('div', { class: 'trip-title' }, 'Your flexibility receipt'),
       row('Extra time you approved', `${order.max_extra_wait} min`),
       row('Extra time actually used', `${used.toFixed(1)} min`),
-      row('Orders sharing your partner', others > 0 ? String(others) : 'none this time'),
+      row('Other orders on your trip', others > 0 ? String(others) : 'none this time'),
       row(late ? 'Reward (doubled: Wait Guarantee)' : 'Reward', fmtMoney(order.reward)),
     );
   }

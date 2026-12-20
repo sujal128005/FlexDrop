@@ -434,23 +434,18 @@ export class Campus3D {
     this.menuTex = textTexture('MENU', { bg: '#1f1a17', fg: '#ffe2a6', w: 128, h: 128, size: 34 });
 
     this.building = true;
-    this.layoutWorld();
-    this.buildLights();
-    this.buildGround();
-    this.buildRoads();
-    this.buildCampus();
-    this.buildHostels();
-    this.buildStores();
-    this.buildCity();
-    this.buildPGsAndVillage();
-    this.buildHills();
-    this.buildLamps();
-    this.buildTrees();
-    this.buildGreenery();
-    this.buildTraffic();
-    this.applyTerrain();
-    this.buildEnvironment();
-    this.mergeStatic();
+    const timings = [];
+    for (const step of ['layoutWorld', 'buildLights', 'buildGround', 'buildRoads', 'buildCampus', 'buildHostels', 'buildStores',
+      'buildCity', 'buildPGsAndVillage', 'buildHills', 'buildLamps', 'buildTrees', 'buildGreenery', 'buildTraffic',
+      'applyTerrain', 'buildEnvironment', 'mergeStatic']) {
+      const started = performance.now();
+      this[step]();
+      timings.push([step, Math.round(performance.now() - started)]);
+    }
+    if (new URLSearchParams(window.location.search).has('perf')) {
+      const box = new THREE.Box3().setFromObject(this.merged);
+      console.info('campus3d build ms', JSON.stringify(timings), JSON.stringify(this.mergeStats), JSON.stringify([box.min, box.max].map((v) => v.toArray().map(Math.round))));
+    }
     this.building = false;
     this.routesGroup = new THREE.Group();
     this.ridersGroup = new THREE.Group();
@@ -483,10 +478,14 @@ export class Campus3D {
     new ResizeObserver(() => this.resize()).observe(container);
     this.resize();
     this.clock = new THREE.Clock();
+    if (new URLSearchParams(window.location.search).has('perf')) { this.profile = { n: 0, logic: 0, draw: 0, labels: 0 }; window.__campus3d = this; }
     this.nextFrameAt = 0;
     this.slowFrames = 0;
     this.setQuality(this.initialQuality());
-    this.renderer.setAnimationLoop(() => this.frame());
+    // Compile shaders without freezing the page, then start drawing.
+    const start = () => this.renderer.setAnimationLoop(() => this.frame());
+    if (this.renderer.compileAsync) this.renderer.compileAsync(this.scene, this.camera).then(start, start);
+    else start();
   }
 
   /**
@@ -1001,7 +1000,7 @@ export class Campus3D {
     const D = (b.z1 - b.z0) * 1.8;
     // far ground to the horizon (fog hides its edge), then the detailed soil around the world
     this.flat(9000, 9000, this.std({ color: 0x6f5a45, roughness: 1 }), (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, -0.05);
-    const land = this.flat(W, D, new THREE.MeshStandardMaterial({ map: soilTexture(W / 60, D / 60), roughness: 1 }), (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 0, 220);
+    const land = this.flat(W, D, new THREE.MeshStandardMaterial({ map: soilTexture(W / 60, D / 60), roughness: 1 }), (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 0, 110);
     land.userData.tint = true;
     const c = this.plan.campus;
     this.flat(c.x1 - c.x0 + 8, c.z1 - c.z0 + 8, new THREE.MeshStandardMaterial({ map: lawnTexture((c.x1 - c.x0) / 14, (c.z1 - c.z0) / 14), color: 0xcfe0b0, roughness: 1 }), (c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2, 0.03, 8);
@@ -1869,7 +1868,7 @@ export class Campus3D {
     }
     this.treeSpots = trees;
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.55, 3.4, 8), this.std({ color: 0x5b4030, roughness: 1 }), trees.length);
-    const crownGeo = new THREE.IcosahedronGeometry(2.4, 1);
+    const crownGeo = new THREE.IcosahedronGeometry(2.4, 0);
     const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
     const crowns = new THREE.InstancedMesh(crownGeo, crownMat, trees.length * 3);
     const m = new THREE.Matrix4();
@@ -1966,7 +1965,7 @@ export class Campus3D {
       if (bushes.some((x) => x.distanceTo(p) < 3)) continue;
       bushes.push(p);
     }
-    const bushMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.2, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }), bushes.length);
+    const bushMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.2, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }), bushes.length);
     const flowers = [0xd63384, 0xe85d9c, 0xf2a03d, 0xf4e04d, 0xb23a8f];
     bushes.forEach((p, i) => {
       const s = 0.7 + rnd() * 0.8;
@@ -2342,7 +2341,7 @@ export class Campus3D {
     const g = new THREE.Group();
     const h = hashString(id);
     const skins = [0x8d5a3b, 0x7a4a2e, 0xa56b46, 0x6b4128, 0xb27a53];
-    const helmets = [0x1f2328, 0xfc8019, 0x2b2f36, 0xe9e9e9, 0x8b0000];
+    const helmets = [0x1f2328, 0xff5200, 0x2b2f36, 0xe9e9e9, 0x8b0000];
     const bodies = [0xeeeeee, 0x9aa1ad, 0x1f4f8f, 0xb22222, 0x2b2b2b];
     this.makeScooter(g, this.std({ color: bodies[(h >>> 3) % bodies.length], metalness: 0.4, roughness: 0.35 }));
     const shirt = this.std({ color: SWIGGY_ORANGE, roughness: 0.65 });
@@ -2864,8 +2863,18 @@ export class Campus3D {
     });
     for (const z of this.zoomLabels) z.obj.visible = cam.distanceTo(z.pos) < ZOOM_LABEL_DISTANCE;
     this.controls.update();
+    const drawStart = performance.now();
     this.renderer.render(this.scene, this.camera);
+    const labelStart = performance.now();
     this.labels.render(this.scene, this.camera);
+    if (this.profile) {
+      const s = this.profile;
+      s.n += 1; s.logic += drawStart - start; s.draw += labelStart - drawStart; s.labels += performance.now() - labelStart;
+      if (s.n === 120) {
+        console.info('campus3d frame ms (logic, webgl, labels)', [s.logic, s.draw, s.labels].map((v) => (v / s.n).toFixed(1)).join(', '), 'calls', this.renderer.info.render.calls, 'tris', this.renderer.info.render.triangles);
+        Object.assign(s, { n: 0, logic: 0, draw: 0, labels: 0 });
+      }
+    }
     this.adaptQuality(start, performance.now() - start);
   }
 
