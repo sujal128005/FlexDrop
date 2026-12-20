@@ -1,4 +1,4 @@
-"""Campus Waves read model, the Wait Guarantee, and the sandbox MCP journey."""
+"""Campus Waves read model, a late arrival, and the sandbox MCP journey."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def test_wave_counts_only_orders_waiting_near_the_block(client) -> None:  # noqa
     assert later["waiting_orders"] == 0
 
 
-def test_wait_guarantee_doubles_reward_when_later_than_approved(client) -> None:  # noqa: ANN001
+def test_reward_is_not_changed_when_later_than_approved(client) -> None:  # noqa: ANN001
     setup_world(client)
     placed = now()
     oid, offer = accept_flex(client, placed)
@@ -73,7 +73,7 @@ def test_wait_guarantee_doubles_reward_when_later_than_approved(client) -> None:
             },
         ).raise_for_status()
     with client.app.state.ctx.db.session() as s:
-        assert s.get(OrderRow, oid).reward == offer["reward"] * 2
+        assert s.get(OrderRow, oid).reward == offer["reward"]
 
 
 def test_sandbox_mcp_journey(tmp_path) -> None:  # noqa: ANN001

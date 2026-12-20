@@ -1,0 +1,12 @@
+name: keep-demo-awake
+# Render's free plan sleeps after 15 idle minutes. This pings the public demo every 10 minutes
+# so it is already awake when someone opens it.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --max-time 60 https://flexdrop.onrender.com/health || true

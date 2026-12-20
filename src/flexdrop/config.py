@@ -81,8 +81,8 @@ class FlexParams:
     max_reward_share: float = 0.6  # reward <= share x expected attributable savings
     min_expected_margin: float = 1.0  # minimum expected net INR per accepted offer
     offer_ttl_min: float = 10.0
-    # Wait Guarantee: a flexible order delivered after its approved window pays this multiple.
-    late_reward_multiplier: float = 2.0
+    # Delivery times are estimates, so no extra payout is promised for a late arrival (1.0 = reward unchanged).
+    late_reward_multiplier: float = 1.0
     expected_detour_km: float = 0.6  # marginal detour of adding an order to a group
     expected_extra_minutes: float = 4.0  # marginal engaged minutes of adding an order
     quality_margin_min: float = 5.0  # safety margin kept from the food-quality limit

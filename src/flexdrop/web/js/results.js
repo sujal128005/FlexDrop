@@ -71,7 +71,7 @@ export class Results {
         s === 'campus' ? 'Campus' : s === 'city' ? 'City' : s)));
     this.container.append(el('div', { class: 'results-head' },
       el('div', {}, el('h2', {}, 'Simulation results: FlexDrop vs today\'s dispatch'),
-        el('p', { class: 'muted small' }, `4-hour evening on a synthetic ${this.scenario}. ${base?.orders_total ?? ''} orders, identical for every policy.`)),
+        el('p', { class: 'muted small' }, `4-hour evening on a synthetic ${this.scenario}, one reported scenario (seed 42). ${base?.orders_total ?? ''} orders, identical for every policy. These are not the live numbers on the Operations tab.`)),
       switcher));
     this.container.append(el('div', { class: 'why' },
       el('strong', {}, 'How to read this: '), 'a simulation on synthetic orders, with costs calibrated to published India figures (docs/data_sources.md). ',
@@ -111,7 +111,8 @@ export class Results {
         el('td', {}, fmtPct(s.coordinated_share_mean)),
       ));
       this.container.append(el('div', { class: 'card', style: 'margin-bottom:16px' },
-        el('h3', {}, 'Robustness across independent random scenarios (mean ± std)'),
+        el('h3', {}, 'Robustness: the same test on five other random scenarios (mean ± std)'),
+        el('p', { class: 'muted small' }, 'The cards above are one scenario, so they differ a little from these averages. Across scenarios the cost saving stays in the same range and on-time stays within about one point of today\'s dispatch.'),
         el('div', { class: 'table-wrap' }, el('table', { class: 'table' },
           el('thead', {}, el('tr', {}, el('th', {}, 'Policy'), el('th', {}, 'Cost vs independent'), el('th', {}, 'On-time vs independent'), el('th', {}, 'Coordinated'))),
           el('tbody', {}, body)))));

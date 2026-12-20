@@ -8,8 +8,7 @@
 **🌐 Live demo:** [https://flexdrop.onrender.com/app/](https://flexdrop.onrender.com/app/) *(free Render instance: the first visit after a quiet spell can take up to a minute to wake up)*
 
 **Campus Waves** is the student feature: see what is already heading to your hostel block, join the wave for a
-reward priced from the expected saving, get a flexibility receipt, and a doubled reward if delivery is later than
-promised. It builds on the idea behind Swiggy's Eco Saver, making the wait live, priced per order and protected.
+reward priced from the expected saving, get a flexibility receipt that shows the standard time, the approved window and the actual arrival. It builds on the idea behind Swiggy's Eco Saver, making the wait live, priced per order and protected.
 
 FlexDrop treats **customer-approved delivery flexibility** as an explicit, bounded optimisation
 variable. At checkout, a student can choose *"deliver 10 minutes later and get ₹8 back"*. FlexDrop

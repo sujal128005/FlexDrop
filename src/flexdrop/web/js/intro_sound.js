@@ -1,13 +1,17 @@
 // Small synthesised sound design for the opening animation (no audio files). Scooter pulls in,
 // each order is picked up with a soft pop and lands in the box with a low thud, the lid clicks
 // shut, then the scooter rides off. Quiet on purpose. Browsers only allow sound after the person
-// has interacted with the page, so on a first visit with no click it simply stays silent.
-export function playIntroSound() {
+// has interacted with the page; when they block it, the intro offers a "Tap for sound" button.
+export async function playIntroSound(offline, stretch = 1) {
+  const k = stretch; // 1 is the normal speed; larger values spread the same sounds over more time
   const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return () => {};
-  const ctx = new Ctx();
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-  if (ctx.state !== 'running') { ctx.close().catch(() => {}); return () => {}; }
+  if (!offline && !Ctx) return null;
+  const ctx = offline || new Ctx();
+  if (!offline) {
+    // resume() is asynchronous: wait for it, or give up if the browser still blocks sound
+    try { await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 350))]); } catch { /* blocked */ }
+    if (ctx.state !== 'running') { ctx.close().catch(() => {}); return null; }
+  }
   const out = ctx.createGain();
   out.gain.value = 0.5;
   out.connect(ctx.destination);
@@ -26,6 +30,8 @@ export function playIntroSound() {
     node.gain.exponentialRampToValueAtTime(0.0001, t0 + at + attack + hold);
   }
   function tone(type, f0, f1, at, dur, peak) {
+    at *= k;
+    dur *= k;
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.type = type;
@@ -38,6 +44,8 @@ export function playIntroSound() {
   }
   // a motor note that glides in pitch, with a little air noise under it
   function engine(at, dur, f0, f1, peak) {
+    at *= k;
+    dur *= k;
     const o = ctx.createOscillator();
     const lp = ctx.createBiquadFilter();
     const g = ctx.createGain();
@@ -67,6 +75,8 @@ export function playIntroSound() {
     n.stop(t0 + at + dur + 0.1);
   }
   function tap(at, freq, dur, peak) {
+    at *= k;
+    dur *= k;
     const n = ctx.createBufferSource();
     const f = ctx.createBiquadFilter();
     const g = ctx.createGain();
@@ -92,6 +102,7 @@ export function playIntroSound() {
   tap(2.95, 3200, 0.05, 0.18); // lid click
   tone('triangle', 1250, 1250, 2.98, 0.08, 0.08);
   engine(3.15, 0.85, 90, 260, 0.2); // scooter rides off
+  if (offline) return () => {};
   const stop = () => { ctx.close().catch(() => {}); };
   window.addEventListener('fd-intro-end', stop, { once: true });
   return stop;

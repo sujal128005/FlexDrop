@@ -257,14 +257,14 @@ export class Checkout {
     const std = el(
       'button',
       { class: `option ${s.selected === 'STANDARD' ? 'selected' : ''}`, 'aria-pressed': String(s.selected === 'STANDARD'), onclick: pick('STANDARD') },
-      el('div', {}, el('div', { class: 'o-title' }, 'Standard delivery'), el('div', { class: 'o-sub' }, `Arrives by ${fmtTime(o.standard_eta)} · ${minutesBetween(o.placed_at, o.standard_eta)} min`)),
+      el('div', {}, el('div', { class: 'o-title' }, 'Standard delivery'), el('div', { class: 'o-sub' }, `Expected about ${fmtTime(o.standard_eta)} · ${minutesBetween(o.placed_at, o.standard_eta)} min`)),
       el('span', { class: 'badge' }, 'Fastest'),
     );
     const offers = o.offers.map((off) =>
       el(
         'button',
         { class: `option ${s.selected === off.offer_id ? 'selected' : ''}`, 'aria-pressed': String(s.selected === off.offer_id), onclick: pick(off.offer_id) },
-        el('div', {}, el('div', { class: 'o-title' }, `Join the wave · +${off.extra_minutes} min`), el('div', { class: 'o-sub' }, `Arrives by ${fmtTime(off.flex_eta)} at the latest`)),
+        el('div', {}, el('div', { class: 'o-title' }, `Join the wave · +${off.extra_minutes} min`), el('div', { class: 'o-sub' }, `Latest about ${fmtTime(off.flex_eta)}`)),
         el('span', { class: 'reward' }, `Get ${fmtMoney(off.reward)}`),
       ),
     );
@@ -285,7 +285,7 @@ export class Checkout {
         o.offers.length
           ? el('div', { class: 'why' },
             el('strong', {}, 'Why the reward? '), 'One delivery partner can bring several orders to your hostel gate, which costs less per order. You get part of that saving. ',
-            el('br'), el('strong', {}, 'Wait Guarantee: '), 'if we arrive later than the time shown, your reward doubles.')
+            el('br'), el('strong', {}, 'About the times: '), 'they are estimates and can move a few minutes with traffic or the restaurant. You can always choose standard delivery.')
           : el('div', { class: 'why' }, reasons[o.offers_unavailable_reason] || 'Only standard delivery is available.'),
       ],
       [el('button', { class: 'btn primary block', id: 'btn-confirm', disabled: s.busy, onclick: () => this.confirm() }, s.busy ? 'Placing your order…' : label)],
@@ -352,10 +352,10 @@ export class Checkout {
           el('div', { class: 'big' }, el('img', { src: delivered ? 'img/done.svg' : 'img/partner.svg', alt: '' })),
           el('h2', {}, delivered ? 'Delivered!' : 'Order confirmed'),
           el('p', { class: 'muted' }, delivered
-            ? `Promised by ${fmtTime(flex ? live.latest_delivery_at : live.standard_eta)}`
+            ? `Standard time ${fmtTime(live.standard_eta)}${flex ? `, window until ${fmtTime(live.latest_delivery_at)}` : ''}`
             : flex
-              ? `Arrives by ${fmtTime(live.latest_delivery_at)} at the latest`
-              : `Arrives by ${fmtTime(live.standard_eta)}`),
+              ? `Expected by ${fmtTime(live.standard_eta)}, latest ${fmtTime(live.latest_delivery_at)}`
+              : `Expected by about ${fmtTime(live.standard_eta)}`),
           flex && !delivered ? el('span', { class: 'reward' }, `${fmtMoney(live.reward)} reward on delivery`) : null,
         ),
         this.statusLine(live, plan),
@@ -401,15 +401,29 @@ export class Checkout {
   receipt(order, plan) {
     const used = plan?.flex_allocation[order.id] ?? 0;
     const drop = plan?.stops.find((st) => st.order_id === order.id && st.type === 'DROP');
-    const late = drop && Date.parse(drop.eta) > Date.parse(order.latest_delivery_at);
     const others = plan ? plan.order_ids.length - 1 : 0;
-    const row = (k, v) => el('div', { class: 'r-row' }, el('span', {}, k), el('strong', {}, v));
+    const at = drop ? Date.parse(drop.eta) : null;
+    const promised = Date.parse(order.standard_eta);
+    const latest = Date.parse(order.latest_delivery_at);
+    const late = at !== null && at > latest + 30000;
+    const diff = at === null ? 0 : Math.round(Math.abs(at - promised) / 60000);
+    const row = (k, v, cls = '') => el('div', { class: `r-row ${cls}` }, el('span', {}, k), el('strong', {}, v));
+    const verdict = at === null ? ''
+      : late ? `${Math.max(1, Math.round((at - latest) / 60000))} min after your window`
+        : at <= promised ? (diff < 1 ? 'on the standard time' : `${diff} min before the standard time`)
+          : `${diff} min after the standard time, inside your window`;
     return el('div', { class: 'receipt' },
       el('div', { class: 'trip-title' }, 'Your flexibility receipt'),
-      row('Extra time you approved', `${order.max_extra_wait} min`),
-      row('Extra time actually used', `${used.toFixed(1)} min`),
+      row('Standard time promised', fmtTime(order.standard_eta)),
+      row(`Your window (+${order.max_extra_wait} min)`, `until ${fmtTime(order.latest_delivery_at)}`),
+      row('Delivered at', at === null ? '-' : fmtTime(drop.eta)),
+      row('Arrival', late ? `Later than the window (${verdict})` : verdict, late ? 'late' : 'ok'),
+      row('Extra wait you needed', used < 0.5 ? 'none' : `${used.toFixed(1)} min`),
       row('Other orders on your trip', others > 0 ? String(others) : 'none this time'),
-      row(late ? 'Reward (doubled: Wait Guarantee)' : 'Reward', fmtMoney(order.reward)),
+      row('Reward', fmtMoney(order.reward)),
+      el('p', { class: 'muted small r-note' }, others > 0
+        ? 'You shared a delivery partner, so one trip served more than one order. Your reward is your share of that saving.'
+        : 'Nobody else ordered nearby this time, so you were not made to wait. The reward is for keeping your window open: that is what lets the planner build shared trips when neighbours do order. Times are estimates and can move a few minutes with traffic or the restaurant.'),
     );
   }
 

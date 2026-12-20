@@ -72,7 +72,7 @@ code { background: #f0f1f5; padding: 1px 5px; border-radius: 5px; font-size: .85
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
 .view { display: none; }
 .view.active { display: block; }
-.footer { text-align: center; padding: 14px; font-size: .78rem; color: var(--muted); }
+.footer { text-align: center; padding: 14px 16px 22px; font-size: .78rem; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
 
 /* ---------- checkout ---------- */
 .checkout-layout { display: grid; grid-template-columns: 400px 1fr; gap: 24px; align-items: start; }
@@ -236,7 +236,7 @@ code { background: #f0f1f5; padding: 1px 5px; border-radius: 5px; font-size: .85
 /* ---------- modal / toasts ---------- */
 .modal { position: fixed; inset: 0; background: rgba(17, 24, 39, .45); display: grid; place-items: center; z-index: 3500; }
 .modal-box { width: min(440px, 92vw); display: grid; gap: 6px; }
-.toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 3000; max-width: min(380px, 90vw); }
+.toasts { position: fixed; right: 16px; top: 76px; display: grid; gap: 8px; z-index: 3000; max-width: min(380px, 90vw); }
 .toast { background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 10px; font-size: .86rem; box-shadow: var(--shadow); animation: pop .2s ease-out; }
 .toast.err { background: var(--red); }
 .toast.ok { background: var(--green); }
@@ -324,3 +324,11 @@ button, input, select, textarea { font-family: inherit; }
 /* guided tour captions: small white text on low-opacity black, same as the walkthrough video */
 #tour-caption { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 3200; max-width: min(720px, calc(100vw - 28px)); padding: 8px 16px; border-radius: 10px; background: rgba(0, 0, 0, .62); color: #fff; font: 600 14px/1.4 "Urbanist", system-ui, sans-serif; text-align: center; pointer-events: none; opacity: 0; transition: opacity .25s; }
 #tour-caption.on { opacity: 1; }
+
+/* guide cursor used by the Auto tour */
+#fd-cursor { position: fixed; left: 0; top: 0; z-index: 3300; pointer-events: none; opacity: 0; transition: transform 900ms cubic-bezier(.45, .05, .25, 1), opacity .2s; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }
+#fd-cursor.on { opacity: 1; }
+#fd-cursor svg { display: block; }
+#fd-cursor .ring { position: absolute; left: -9px; top: -9px; width: 22px; height: 22px; border-radius: 50%; border: 3px solid rgba(255, 82, 0, .75); opacity: 0; }
+#fd-cursor.click .ring { animation: fd-ring .45s ease-out; }
+@keyframes fd-ring { 0% { opacity: 1; transform: scale(.4); } 100% { opacity: 0; transform: scale(2.2); } }

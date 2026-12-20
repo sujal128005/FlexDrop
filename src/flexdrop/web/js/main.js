@@ -298,3 +298,6 @@ async function main() {
 }
 
 main();
+
+// only mention a slow start if setting up really takes a while
+setTimeout(() => { const n = document.getElementById('wake-note'); if (n) n.hidden = false; }, 6000);

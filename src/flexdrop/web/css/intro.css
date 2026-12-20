@@ -13,3 +13,11 @@
 #intro.show-mark span { animation: intro-up .4s .36s ease-out both; }
 @keyframes intro-pop { from { opacity: 0; transform: scale(.3) rotate(-12deg); } to { opacity: 1; transform: none; } }
 @keyframes intro-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.intro-bar { position: absolute; top: 16px; right: 16px; z-index: 2; display: flex; gap: 8px; align-items: center; }
+.intro-btn { height: 36px; min-width: 36px; padding: 0 10px; border: 1px solid #e9e9eb; background: #fff; color: #3e4152; border-radius: 999px; font: 700 13px/1 "Urbanist", system-ui, sans-serif; cursor: pointer; display: inline-grid; place-items: center; box-shadow: 0 2px 8px rgba(2, 6, 12, .12); }
+.intro-btn:hover { border-color: #ff5200; color: #ff5200; }
+.intro-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.intro-btn.sound .off { display: none; }
+.intro-btn.sound.muted .on { display: none; }
+.intro-btn.sound.muted .off { display: inline; }
+.intro-btn.skip { padding: 0 16px; }

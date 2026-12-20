@@ -82,12 +82,12 @@ export class Ops {
     // before the first delivery the server has nothing to measure; say so instead of "n/a"
     const planned = plans.reduce((s, p) => s + p.order_ids.length, 0);
     const shared = grouped.reduce((s, p) => s + p.order_ids.length, 0);
-    const coordinated = m.coordinated_share ?? (planned ? shared / planned : null);
+    const coordinated = planned ? shared / planned : null; // live view: share of planned orders on multi-order routes
     const onTime = m.on_time_rate;
     const cards = [
       ['Orders', fmtNum(m.orders_total), `${pending} waiting · ${m.orders_delivered ?? 0} delivered`],
-      ['On-time', onTime === null || onTime === undefined ? '...' : fmtPct(onTime), onTime === null || onTime === undefined ? 'after the first delivery' : 'within approved window', true],
-      ['Coordinated', coordinated === null ? '...' : fmtPct(coordinated), `${grouped.length} multi-order routes`, true],
+      ['On-time', onTime === null || onTime === undefined ? '...' : fmtPct(onTime), onTime === null || onTime === undefined ? 'after the first delivery' : 'delivered inside the approved window (live demo, includes any delay you inject)', true],
+      ['Coordinated', coordinated === null ? '...' : fmtPct(coordinated), `of planned orders · ${grouped.length} multi-order routes`, true],
       ['Saving vs solo', fmtMoney(savings), 'planned, all routes', true],
       ['Flexible uptake', m.offer_acceptance_rate === null || m.offer_acceptance_rate === undefined ? '...' : fmtPct(m.offer_acceptance_rate), `${m.flex_orders ?? 0} flexible orders`],
       ['Active routes', fmtNum(active), `opt. P95 ${fmtNum(m.optimization_latency_p95_ms)} ms`],

@@ -58,5 +58,5 @@ overhead is our assumption; Swiggy does not publish it.
 
 About 100 students at the team's institute in Kurnool, interviewed face to face by the team.
 Observations: students of the same campus ordering at similar times get different delivery partners;
-partner assignment takes about 2-5 minutes; students want a real discount and fear that batching means
+partner assignment takes about 2 to 15 minutes, longer at peak hours; students want a real discount and fear that batching means
 waiting longer. No percentages are claimed because the interviews were not recorded as a structured survey.

@@ -144,11 +144,39 @@ def _cmd_studio(args: argparse.Namespace) -> int:
     url = f"http://{args.host}:{args.port}/app/"
     print(f"FlexDrop Studio: open {url}")
     print(f"(session API key for scripts: {world.api_key})")
+    _keep_warm()
     try:
         uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
     finally:
         cleanup()
     return 0
+
+
+def _keep_warm() -> None:
+    """On Render's free plan, ping our own public address every 10 minutes so the demo stays awake.
+
+    Render sets ``RENDER_EXTERNAL_URL``; anywhere else this does nothing. An outside monitor or
+    the keep-alive workflow in ``.github/workflows`` covers the case where the server is already asleep.
+    """
+    import os
+    import threading
+    import time
+    import urllib.request
+
+    base = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not base.startswith("https://"):
+        return
+
+    def loop() -> None:
+        while True:
+            time.sleep(600)
+            try:
+                with urllib.request.urlopen(f"{base}/health", timeout=20) as resp:  # noqa: S310 - fixed https URL
+                    resp.read(1)
+            except OSError:
+                pass
+
+    threading.Thread(target=loop, name="keep-warm", daemon=True).start()
 
 
 def _cmd_serve(args: argparse.Namespace) -> int:
