@@ -13,6 +13,20 @@ const STATUS_STEPS = [
   ['DELIVERED', 'Delivered'],
 ];
 
+const DISH_PHOTOS = [
+  [/biryani/i, 'veg-biryani'], [/roll/i, 'chicken-roll'], [/dosa/i, 'masala-dosa'], [/thali/i, 'paneer-thali'],
+  [/coffee/i, 'cold-coffee'], [/brownie/i, 'brownie'], [/milk/i, 'milk'], [/bread/i, 'bread'],
+  [/ice-?cream/i, 'ice-cream'], [/noodle/i, 'noodles'], [/egg/i, 'eggs'], [/banana/i, 'bananas'],
+];
+
+/** Photo tile for a dish (photos are bundled in img/dishes, credits in CREDITS.md). */
+function dishArt(name) {
+  const hit = DISH_PHOTOS.find(([re]) => re.test(name));
+  const box = el('div', { class: 'mi-img' });
+  if (hit) box.append(el('img', { src: `img/dishes/${hit[1]}.jpg`, alt: name, loading: 'lazy', decoding: 'async', width: 224, height: 192 }));
+  return box;
+}
+
 export class Checkout {
   constructor(screen, myOrdersBox, engine, mcp) {
     this.screen = screen;
@@ -141,17 +155,24 @@ export class Checkout {
     );
     const items = menu.map((item) => {
       const qty = s.cart.get(item.name)?.qty || 0;
+      const veg = !/chicken|egg|mutton|fish|prawn/i.test(item.name);
       return el(
         'div',
-        { class: 'menu-item' },
-        el('div', {}, el('div', { class: 'name' }, item.name), el('div', { class: 'meta' }, `${fmtMoney(item.price)} · ${item.temp.toLowerCase()}`)),
-        el(
-          'div',
-          { class: 'qty' },
-          el('button', { 'aria-label': `remove ${item.name}`, disabled: qty === 0, onclick: () => this.changeQty(item, -1) }, '-'),
-          el('span', {}, String(qty)),
-          el('button', { 'aria-label': `add ${item.name}`, onclick: () => this.changeQty(item, 1) }, '+'),
-        ),
+        { class: 'menu-item', dataset: { name: item.name.toLowerCase() } },
+        el('div', { class: 'mi-text' },
+          el('span', { class: `vegmark ${veg ? 'veg' : 'nonveg'}`, 'aria-label': veg ? 'vegetarian' : 'non vegetarian' }),
+          el('div', { class: 'name' }, item.name),
+          el('div', { class: 'price' }, fmtMoney(item.price)),
+          el('div', { class: 'meta' }, `Serves 1 · served ${item.temp.toLowerCase()}`)),
+        el('div', { class: 'mi-right' },
+          dishArt(item.name),
+          el(
+            'div',
+            { class: `qty${qty === 0 ? ' zero' : ''}` },
+            el('button', { 'aria-label': `remove ${item.name}`, disabled: qty === 0, onclick: () => this.changeQty(item, -1) }, '-'),
+            el('span', {}, String(qty)),
+            el('button', { 'aria-label': `add ${item.name}`, onclick: () => this.changeQty(item, 1) }, qty === 0 ? 'ADD' : '+'),
+          )),
       );
     });
     const total = [...s.cart.values()].reduce((a, i) => a + i.price * i.qty, 0);
@@ -163,11 +184,16 @@ export class Checkout {
         this.waveBanner(),
         seg,
         el('div', { class: 'field' }, el('label', { for: 'store' }, s.category === 'FOOD' ? 'Restaurant (nearest first)' : 'Instamart store'), storeSelect),
+        el('label', { class: 'dish-search' }, el('input', { type: 'search', placeholder: 'Search for dishes', 'aria-label': 'Search for dishes', oninput: (e) => {
+          const q = e.target.value.trim().toLowerCase();
+          for (const row of document.querySelectorAll('.menu-item')) row.hidden = Boolean(q) && !row.dataset.name.includes(q);
+        } })),
+        el('div', { class: 'cat-head' }, el('span', {}, `Recommended (${menu.length})`), el('span', { class: 'chev' }, '⌃')),
         el('div', {}, items),
       ],
       [
-        el('button', { class: 'btn primary block', id: 'btn-continue', disabled: count === 0 || s.busy, onclick: () => this.placeOrder() },
-          s.busy ? 'Checking delivery options…' : count ? `Continue · ${count} item${count > 1 ? 's' : ''} · ${fmtMoney(total)}` : 'Add an item to continue'),
+        el('button', { class: 'btn primary block swg-cart', id: 'btn-continue', disabled: count === 0 || s.busy, onclick: () => this.placeOrder() },
+          s.busy ? 'Checking delivery options…' : count ? `${count} item${count > 1 ? 's' : ''} | ${fmtMoney(total)}   Continue ›` : 'Add an item to continue'),
       ],
     );
   }
