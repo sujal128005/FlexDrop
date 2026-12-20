@@ -13,6 +13,8 @@ import random
 import shutil
 import tempfile
 import warnings
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -139,7 +141,10 @@ def _run_demo(database_url: str, model_dir: str, n_orders: int, seed: int) -> di
         log_level="WARNING",
     )
     app = create_app(settings)
-    sc = build_scenario(campus_spec(seed=seed, duration_min=30))
+    # Yesterday's dinner window, so the orders always fall inside the metrics window.
+    ist = timezone(timedelta(hours=5, minutes=30))
+    dinner = (datetime.now(ist) - timedelta(days=1)).replace(hour=19, minute=0, second=0, microsecond=0)
+    sc = build_scenario(replace(campus_spec(seed=seed, duration_min=30), start_iso=dinner.isoformat()))
     rnd = random.Random(seed)  # noqa: S311 - demo data only
     headers = {"X-API-Key": key}
     log: list[str] = []

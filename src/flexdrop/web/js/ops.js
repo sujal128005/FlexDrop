@@ -13,14 +13,46 @@ export class Ops {
     this.optStatus = document.getElementById('opt-status');
     this.killBtn = document.getElementById('btn-kill');
 
-    const guard = (btn, fn) => btn.addEventListener('click', async () => {
+    // every button says what it is doing while it works, then what happened
+    const guard = (btn, busy, fn) => btn.addEventListener('click', async () => {
+      const label = btn.textContent;
       btn.disabled = true;
-      try { await fn(); } catch (e) { toast(e.message, 'err'); } finally { btn.disabled = false; }
+      btn.textContent = busy;
+      try {
+        const done = await fn(btn);
+        if (done) toast(done, 'ok');
+      } catch (e) {
+        toast(e.message, 'err');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = label;
+        this.render();
+      }
     });
-    guard(document.getElementById('btn-gen'), () => engine.generateNow(10));
-    guard(document.getElementById('btn-opt'), () => engine.optimizeNow());
-    guard(document.getElementById('btn-delay'), () => engine.injectDelay());
-    guard(this.killBtn, () => engine.toggleKill());
+    guard(document.getElementById('btn-gen'), 'Generating…', async (btn) => {
+      const res = await engine.generateNow(10, (i, n) => { btn.textContent = `Generating ${i}/${n}…`; });
+      return `${res.created} orders placed, ${res.flex} joined a wave`;
+    });
+    guard(document.getElementById('btn-opt'), 'Optimising…', async () => {
+      const out = await engine.optimizeNow();
+      return `Optimiser: ${out.plans.length} plan(s), ${out.held_order_ids.length} held for a wave`;
+    });
+    guard(document.getElementById('btn-delay'), 'Delaying…', async () => {
+      const res = await engine.injectDelay();
+      return res ? `Restaurant delayed. Re-optimiser: ${res.action}` : 'No unstarted plan to delay yet. Generate orders first.';
+    });
+    this.killBtn.addEventListener('click', async () => {
+      const pausing = !engine.killSwitch;
+      const sure = await confirmDialog(
+        pausing ? 'Pause FlexDrop for everyone?' : 'Resume FlexDrop?',
+        pausing
+          ? 'No new flexible offers are shown and every order falls back to standard dispatch until you resume.'
+          : 'Flexible offers and coordinated dispatch start again.',
+      );
+      if (!sure) return;
+      this.killBtn.disabled = true;
+      try { await engine.toggleKill(); } catch (e) { toast(e.message, 'err'); } finally { this.killBtn.disabled = false; }
+    });
     engine.onChange(() => this.render());
   }
 
@@ -30,7 +62,7 @@ export class Ops {
     this.renderPlans();
     this.map?.render();
     const k = this.engine.killSwitch;
-    this.killBtn.textContent = `Kill switch: ${k ? 'ON' : 'OFF'}`;
+    this.killBtn.textContent = k ? 'Resume FlexDrop (paused)' : 'Pause FlexDrop';
     this.killBtn.classList.toggle('on', k);
     const last = this.engine.lastOpt;
     this.optStatus.textContent = last
@@ -47,12 +79,17 @@ export class Ops {
     const active = this.engine.activePlans().length;
     const orders = [...this.engine.orders.values()];
     const pending = orders.filter((o) => o.status === 'PENDING').length;
+    // before the first delivery the server has nothing to measure; say so instead of "n/a"
+    const planned = plans.reduce((s, p) => s + p.order_ids.length, 0);
+    const shared = grouped.reduce((s, p) => s + p.order_ids.length, 0);
+    const coordinated = m.coordinated_share ?? (planned ? shared / planned : null);
+    const onTime = m.on_time_rate;
     const cards = [
       ['Orders', fmtNum(m.orders_total), `${pending} waiting · ${m.orders_delivered ?? 0} delivered`],
-      ['On-time', fmtPct(m.on_time_rate), 'within approved window', true],
-      ['Coordinated', fmtPct(m.coordinated_share), `${grouped.length} multi-order routes`, true],
+      ['On-time', onTime === null || onTime === undefined ? '...' : fmtPct(onTime), onTime === null || onTime === undefined ? 'after the first delivery' : 'within approved window', true],
+      ['Coordinated', coordinated === null ? '...' : fmtPct(coordinated), `${grouped.length} multi-order routes`, true],
       ['Saving vs solo', fmtMoney(savings), 'planned, all routes', true],
-      ['Flexible uptake', fmtPct(m.offer_acceptance_rate), `${m.flex_orders ?? 0} flexible orders`],
+      ['Flexible uptake', m.offer_acceptance_rate === null || m.offer_acceptance_rate === undefined ? '...' : fmtPct(m.offer_acceptance_rate), `${m.flex_orders ?? 0} flexible orders`],
       ['Active routes', fmtNum(active), `opt. P95 ${fmtNum(m.optimization_latency_p95_ms)} ms`],
     ];
     clear(this.kpis);
@@ -96,4 +133,25 @@ export class Ops {
       );
     }
   }
+}
+
+/** In-page confirmation for actions that affect every customer. */
+function confirmDialog(title, text) {
+  const modal = document.getElementById('confirm');
+  const yes = document.getElementById('confirm-yes');
+  const no = document.getElementById('confirm-no');
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-text').textContent = text;
+  modal.classList.remove('hidden');
+  no.focus();
+  return new Promise((resolve) => {
+    const done = (answer) => () => {
+      modal.classList.add('hidden');
+      yes.onclick = null;
+      no.onclick = null;
+      resolve(answer);
+    };
+    yes.onclick = done(true);
+    no.onclick = done(false);
+  });
 }

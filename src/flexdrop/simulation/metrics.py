@@ -29,7 +29,12 @@ def compute_metrics(sim: Simulator) -> dict[str, Any]:
     route_cost = sum(r.cost.total for r in routes if r.cost)
     partner_pay = sum(r.cost.partner_pay for r in routes if r.cost)
     top_up = sum(r.cost.earnings_top_up for r in routes if r.cost)
-    rewards = sum(s.order.reward for s in delivered if s.order.mode == DeliveryMode.FLEX)
+    late_multiplier = sim.cfg.flex.late_reward_multiplier
+    rewards = sum(
+        s.order.reward * (late_multiplier if at > s.order.latest_delivery_at + 1e-6 else 1.0)
+        for s, at in deliveries
+        if s.order.mode == DeliveryMode.FLEX
+    )
     distance = sum(r.distance_km for r in routes)
 
     on_time = [s for s, at in deliveries if at <= s.order.latest_delivery_at + 1e-6]

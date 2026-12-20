@@ -28,6 +28,7 @@ from flexdrop.domain.models import Category, GeoPoint
 from flexdrop.schemas import Location, PartnerIn, StoreIn, VehicleIn
 from flexdrop.services import catalog
 from flexdrop.simulation.scenario import build_scenario, campus_spec
+from flexdrop.swiggy.sandbox import build_router
 
 ZONE = "campus"
 
@@ -88,7 +89,7 @@ RESTAURANTS = [
 ]  # fmt: skip
 NAME_NOTE = (
     "Restaurant names are inspired by real Kurnool eateries with the last word changed. "
-    "Orders, menus, timings and riders are simulated."
+    "Orders, menus, timings and delivery partners are simulated."
 )
 
 
@@ -412,6 +413,7 @@ def build_studio_app(
         plan=plan,
     )
     app.state.demo = world
+    app.include_router(build_router(world))
 
     def cleanup() -> None:
         ctx.db.dispose()

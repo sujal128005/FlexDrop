@@ -3,6 +3,7 @@
 import { Api, fetchSession } from './api.js';
 import { Checkout } from './checkout.js';
 import { Engine } from './engine.js';
+import { SandboxMcp } from './mcp.js';
 import { CampusMap } from './map.js';
 import { Ops } from './ops.js';
 import { Results } from './results.js';
@@ -83,8 +84,19 @@ function setupClock(engine) {
   render();
   const step = (minutes) => async (e) => {
     const btn = e.currentTarget;
-    btn.disabled = true;
-    try { await engine.tick(minutes, false); } catch (err) { toast(err.message, 'err'); } finally { btn.disabled = false; render(); }
+    const label = btn.textContent;
+    const both = [document.getElementById('btn-tick1'), document.getElementById('btn-tick5')];
+    for (const b of both) b.disabled = true;
+    btn.textContent = 'Running…';
+    try {
+      await engine.tick(minutes, false);
+    } catch (err) {
+      toast(err.message, 'err');
+    } finally {
+      for (const b of both) b.disabled = false;
+      btn.textContent = label;
+      render();
+    }
   };
   document.getElementById('btn-tick1').addEventListener('click', step(1));
   document.getElementById('btn-tick5').addEventListener('click', step(5));
@@ -171,7 +183,8 @@ async function setupMapViews(engine) {
     mapEl.classList.toggle('hidden', view !== '2d');
     btn3d.classList.toggle('active', view === '3d');
     btn2d.classList.toggle('active', view === '2d');
-    for (const b of [resetBtn, rotateBtn, dayBtn, zoomSel]) b.disabled = view !== '3d';
+    for (const b of [rotateBtn, dayBtn, zoomSel]) b.classList.toggle('hidden', view !== '3d');
+    document.getElementById('legend-3d').classList.toggle('street', view === '2d');
     if (view === '2d') {
       if (!street) street = new CampusMap(mapEl, engine);
       street.invalidate();
@@ -211,7 +224,8 @@ async function setupMapViews(engine) {
   btn3d.addEventListener('click', () => !btn3d.disabled && show('3d'));
   btn2d.addEventListener('click', () => show('2d'));
   resetBtn.addEventListener('click', () => {
-    scene?.resetView();
+    if (current === '2d') street?.focus('campus');
+    else scene?.resetView();
     zoomSel.value = 'overview';
   });
   rotateBtn.addEventListener('click', () => {
@@ -255,7 +269,9 @@ async function main() {
   const engine = new Engine(ctx.api, ctx.world);
   const map = await setupMapViews(engine);
   const ops = new Ops(engine, map);
-  const checkout = new Checkout(document.getElementById('phone-screen'), document.getElementById('my-orders'), engine);
+  const mcp = new SandboxMcp(engine, document.getElementById('mcp-trace'));
+  await mcp.call('food', 'get_addresses');
+  const checkout = new Checkout(document.getElementById('phone-screen'), document.getElementById('my-orders'), engine, mcp);
   const results = new Results(document.getElementById('results'), engine);
   checkout.onWatch = (partnerId, planId) => {
     document.querySelector('.tab[data-view="ops"]').click();

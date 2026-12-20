@@ -111,6 +111,7 @@ class SimRoute:
     distance_km: float = 0.0
     completed: bool = False
     delivered: int = 0
+    last_drop: GeoPoint | None = None
     cost: CostBreakdown | None = None
     end_at: float | None = None
 
@@ -238,6 +239,13 @@ class Simulator:
                 return offer
         return offers[-1]
 
+    def _static_offers(self, order: Order, oracle: TravelOracle, minutes: int, reward: float) -> list[FlexOffer]:
+        """A fixed "wait ``minutes``, get ``reward``" offer, shown to every order the food can bear."""
+        limit = order.predicted_ready_at + order.planning_age_limit(self.cfg.quality) - self.cfg.flex.quality_margin_min
+        if order.promised_at + minutes > limit:
+            return []
+        return [FlexOffer(minutes, reward, 0.0, 0.0, 0.0, 0.0, order.promised_at + minutes)]
+
     # ------------------------------------------------------------------ handlers
     def _on_order(self, req: OrderRequest) -> None:
         store = self.stores[req.store_id]
@@ -286,9 +294,12 @@ class Simulator:
         ]
         density = compute_density(order.pickup, order.drop, open_orders, self.cfg.flex.density_radius_km)
         if self.policy.offers_enabled:
-            so.offers = self.incentive.quote(
-                order, CustomerContext(cust.past_acceptance_rate, cust.is_student), density, oracle, hour
-            )
+            if self.policy.static_offer is None:
+                so.offers = self.incentive.quote(
+                    order, CustomerContext(cust.past_acceptance_rate, cust.is_student), density, oracle, hour
+                )
+            else:
+                so.offers = self._static_offers(order, oracle, *self.policy.static_offer)
             choice = self._customer_choice(order.id, cust, so.offers)
             if choice is not None:
                 so.accepted = choice
@@ -373,6 +384,7 @@ class Simulator:
         sp.partner.location = leg_to
         tp = self.cfg.travel
         if stop_type == StopType.PICKUP:
+            route.last_drop = None
             if so.order.status == OrderStatus.CANCELLED:
                 departure = self.now
             else:
@@ -385,7 +397,9 @@ class Simulator:
             so.delivered_at = self.now
             so.order.status = OrderStatus.DELIVERED
             route.delivered += 1
-            departure = self.now + tp.drop_service_min
+            same_gate = route.last_drop is not None and road_km(route.last_drop, leg_to, 1.0) <= tp.same_gate_radius_km
+            route.last_drop = leg_to
+            departure = self.now + (tp.same_gate_service_min if same_gate else tp.drop_service_min)
         if route.remaining:
             self._schedule_leg(route, leg_to, departure)
         else:

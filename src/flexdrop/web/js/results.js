@@ -3,7 +3,7 @@
 import { clear, el, fmtMoney, fmtNum, fmtPct, POLICY_LABELS } from './util.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
-const ORDER = ['independent', 'batching', 'flexdrop_noflex', 'flexdrop', 'flexdrop_l3'];
+const ORDER = ['independent', 'batching', 'flexdrop_noflex', 'static_offer', 'flexdrop', 'flexdrop_l3'];
 
 function svg(tag, attrs = {}, ...children) {
   const node = document.createElementNS(SVG, tag);
@@ -73,6 +73,9 @@ export class Results {
       el('div', {}, el('h2', {}, 'Simulation results: FlexDrop vs today\'s dispatch'),
         el('p', { class: 'muted small' }, `4-hour evening on a synthetic ${this.scenario}. ${base?.orders_total ?? ''} orders, identical for every policy.`)),
       switcher));
+    this.container.append(el('div', { class: 'why' },
+      el('strong', {}, 'How to read this: '), 'a simulation on synthetic orders, with costs calibrated to published India figures (docs/data_sources.md). ',
+      '"Fixed offer" shows everyone the same wait-and-save deal; FlexDrop prices each offer and asks only when combining is likely.'));
 
     if (base && fd) {
       const rel = (k) => ((fd[k] - base[k]) / base[k]) * 100;
@@ -114,7 +117,7 @@ export class Results {
           el('tbody', {}, body)))));
     }
     this.container.append(el('p', { class: 'note' },
-      'Synthetic data and hypothetical costs (see docs/assumptions.md). "Optimiser only" is the ablation without customer flexibility: ',
+      'These are simulation results, not measurements of Swiggy (see docs/assumptions.md). "Optimiser only" is the ablation without customer flexibility: ',
       'the gap between it and FlexDrop is the value created by students choosing flexible delivery.'));
   }
 }

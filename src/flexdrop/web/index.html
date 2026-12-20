@@ -5,17 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FlexDrop Studio</title>
   <meta name="description" content="FlexDrop: customer-approved delivery flexibility, coordinated deliveries, lower costs.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23fc8019'/%3E%3Cpath d='M9 22l7-13 7 13' stroke='white' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="img/logo.svg">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/intro.css">
 </head>
 <body>
+<div id="intro" aria-hidden="true">
+  <canvas></canvas>
+  <div class="intro-brand"><img src="img/logo.svg" alt=""><b>Flex<i>Drop</i></b><span>Many orders. One delivery partner.</span></div>
+</div>
+<script src="js/intro.js"></script>
+
   <header class="topbar">
     <div class="brand">
-      <span class="logo" aria-hidden="true">F</span>
+      <img class="logo" src="img/logo.svg" alt="">
       <div>
         <div class="brand-name">FlexDrop</div>
-        <div class="brand-sub">Your flexibility. Better deliveries. Lower costs.</div>
+        <div class="brand-sub">Campus Waves: one partner, one gate, your reward</div>
       </div>
     </div>
     <nav class="tabs" role="tablist" aria-label="Views">
@@ -42,18 +49,21 @@
       <div class="checkout-layout">
         <div class="phone" aria-label="Customer app preview">
           <div class="phone-notch"></div>
-          <div class="phone-screen" id="phone-screen"></div>
+          <div class="phone-screen" id="phone-screen"><div class="loading"><img src="img/logo.svg" alt="" width="56" height="56"><p>Setting up your campus…</p><p class="muted small">The free demo server can take up to a minute to wake.</p></div></div>
         </div>
         <aside class="explain card">
           <h2>What the student sees</h2>
           <ol class="steps">
-            <li><strong>Order as usual.</strong> FlexDrop predicts preparation and travel time and shows the standard ETA.</li>
-            <li><strong>Choose flexible delivery (optional).</strong> When nearby orders make coordination likely, the student is offered a small reward for a few extra minutes. The reward is priced from expected savings.</li>
-            <li><strong>Consent is explicit.</strong> The delivery window changes only after the student accepts. The optimiser then uses as little of that flexibility as possible.</li>
+            <li><strong>Order as usual.</strong> A live Campus Wave shows orders already heading to your block.</li>
+            <li><strong>Join the wave, or don't.</strong> Standard is preselected. Only when combining is likely is a reward offered for a few extra minutes, priced from the expected saving.</li>
+            <li><strong>Protected wait.</strong> The window changes only with your consent, as little of it as possible is used, and if delivery is later than promised the reward doubles.</li>
           </ol>
           <h3>Your orders</h3>
           <div id="my-orders" class="my-orders"><p class="muted">No orders yet.</p></div>
-          <p class="muted small">After you place an order, simulated time starts running (1 minute every 1.5 s) so you can watch the rider get assigned, pick up and deliver. Press <em>Watch rider in 3D</em> to follow your rider, or <em>Pause</em> at the top right to stop time.</p>
+          <p class="muted small">After you place an order, simulated time starts running (1 minute every 1.5 s) so you can watch a delivery partner get assigned, pick up and deliver. Press <em>Watch partner in 3D</em> to follow the trip, or <em>Pause</em> at the top to stop time.</p>
+          <h3>Swiggy MCP calls <span class="badge">sandbox</span></h3>
+          <ul id="mcp-trace" class="mcp-trace"><li class="muted">Tool calls appear here as you order.</li></ul>
+          <p class="muted small">Same tool names and arguments as Swiggy's published MCP reference, answered by a local sandbox. No real order is placed.</p>
         </aside>
       </div>
     </section>
@@ -79,15 +89,15 @@
           <div id="scene3d" class="scene3d" aria-label="3D campus view. Drag to rotate, scroll to zoom."></div>
           <div id="map" class="map hidden" aria-label="Street map"></div>
           <div class="legend" id="legend-3d">
-            <span><i class="dot swiggy"></i>Swiggy rider (orange uniform)</span>
-            <span><i class="dot instamart"></i>Instamart rider (blue band and bag)</span>
+            <span><i class="dot swiggy"></i>Food delivery partner (orange)</span>
+            <span><i class="dot instamart"></i>Instamart delivery partner (blue)</span>
             <span><i class="dot food"></i>Restaurant</span>
             <span><i class="dot grocery"></i>Instamart store</span>
             <span><i class="dot gate"></i>Hostel wing and PG drop points</span>
             <span><i class="line group"></i>Thick glowing path: coordinated route</span>
             <span><i class="line solo"></i>Thin path: single order</span>
             <span><i class="dot beacon"></i>Amber beacon: orders waiting to be combined</span>
-            <span class="muted">One entrance: every rider enters IIITDM Kurnool through the main gate, where the uniform is checked. Drag to rotate, scroll to zoom, hover a rider or route for details.</span>
+            <span class="muted">One entrance: every delivery partner enters IIITDM Kurnool through the main gate, where the uniform is checked. Drag to rotate, scroll to zoom, hover a partner or route for details.</span>
             <span class="muted" id="world-note"></span>
           </div>
         </div>
@@ -101,7 +111,7 @@
             </div>
             <div class="control-row">
               <button class="btn warn" id="btn-delay">Inject restaurant delay</button>
-              <button class="btn danger" id="btn-kill">Kill switch: OFF</button>
+              <button class="btn danger" id="btn-kill" title="Operator safety stop: all orders fall back to standard dispatch">Pause FlexDrop</button>
             </div>
             <p class="muted small" id="opt-status">Optimiser idle.</p>
           </div>
@@ -115,7 +125,7 @@
         <h3>Delivery plans <span class="muted small" id="plans-count"></span></h3>
         <div class="table-wrap">
           <table class="table" id="plans-table">
-            <thead><tr><th>Plan</th><th>Rider</th><th>Orders</th><th>Type</th><th>Status</th><th>Route cost</th><th>Saving vs solo</th><th>Flex used</th></tr></thead>
+            <thead><tr><th>Plan</th><th>Delivery partner</th><th>Orders</th><th>Type</th><th>Status</th><th>Route cost</th><th>Saving vs solo</th><th>Flex used</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -129,7 +139,7 @@
   </main>
 
   <footer class="footer">
-    FlexDrop prototype by Team Nexara9 &middot; synthetic data, hypothetical costs &middot;
+    FlexDrop prototype by Team Nexara9 &middot; simulated orders and partners, not affiliated with Swiggy &middot;
     <a href="/docs" target="_blank" rel="noopener">API docs</a>
   </footer>
 
@@ -143,6 +153,13 @@
       <input id="login-zone" type="text" placeholder="campus">
       <p class="error small" id="login-error"></p>
       <button class="btn primary" id="login-btn">Connect</button>
+    </div>
+  </div>
+  <div class="modal hidden" id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-box card">
+      <h2 id="confirm-title"></h2>
+      <p class="muted" id="confirm-text"></p>
+      <div class="control-row"><button class="btn" id="confirm-no">Cancel</button><button class="btn primary" id="confirm-yes">Confirm</button></div>
     </div>
   </div>
   <div class="toasts" id="toasts" aria-live="assertive"></div>

@@ -1,11 +1,15 @@
-# FlexDrop — Adaptive Delivery Coordination Engine
+# FlexDrop: Adaptive Delivery Coordination Engine
 
 [![ci](https://github.com/sujal128005/FlexDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/sujal128005/FlexDrop/actions/workflows/ci.yml)
 
-> **Your flexibility. Better deliveries. Lower costs.**
+> **Campus Waves: one delivery partner, one hostel gate, your reward.**
 > Team **Nexara9** (Sujal & Navya) · Swiggy *Food for Thought 2.0*
 
 **🌐 Live demo:** [https://flexdrop.onrender.com/app/](https://flexdrop.onrender.com/app/) *(free Render instance: the first visit after a quiet spell can take up to a minute to wake up)*
+
+**Campus Waves** is the student feature: see what is already heading to your hostel block, join the wave for a
+reward priced from the expected saving, get a flexibility receipt, and a doubled reward if delivery is later than
+promised. It builds on the idea behind Swiggy's Eco Saver, making the wait live, priced per order and protected.
 
 FlexDrop treats **customer-approved delivery flexibility** as an explicit, bounded optimisation
 variable. At checkout, a student can choose *"deliver 10 minutes later and get ₹8 back"*. FlexDrop
@@ -19,14 +23,14 @@ This repository contains the **complete working system**:
 | Module | What it does | Code |
 |---|---|---|
 | **CFI** Customer Flexibility Intelligence | Logistic-regression acceptance model (monotone in reward/wait), explicit consent capture | `ml/models.py`, `services/orders.py` |
-| **EIO** Economic Incentive Optimizer | Chooses the reward per wait option that maximises `p(accept)·(q·S̄ − r)` under viability caps | `engines/incentive.py` |
+| **EIO** Economic Incentive Optimizer | Chooses the reward per wait option that maximises `p(accept)·(q·S̄ - r)` under viability caps | `engines/incentive.py` |
 | **OCI** Order Compatibility Intelligence | Hard rules for temperature, contamination, leaks, fragility, capacity, category, space and time, plus a ranking score | `engines/compatibility.py` |
 | **DCO** Dynamic Coordination Optimizer | Rolling-horizon column generation, exact branch-and-bound route sequencing, and CP-SAT set packing | `engines/optimizer.py`, `engines/routing.py` |
 | **Flexibility Budget Allocation** | `0 ≤ s_i ≤ w_i`, minimum-use allocation, hold/dispatch deadlines | `engines/flexibility.py` |
 | **CRE** Continuous Re-optimisation | Re-plans after prep delays, cancellations and partner drop-outs; splits routes and never extends a window without approval | `engines/reoptimizer.py` |
 | **Prediction layer** | Prep time (mean + P90), travel time, acceptance, coordination probability; trained and registered | `ml/` |
 | **API service** | FastAPI with API-key RBAC, rate limiting, idempotency, audit log, kill switch, Prometheus metrics | `api/`, `services/`, `db/` |
-| **Simulator** | Discrete-event simulation comparing 5 dispatch policies on synthetic campus and city scenarios | `simulation/` |
+| **Simulator** | Discrete-event simulation comparing 6 dispatch policies on synthetic campus and city scenarios | `simulation/` |
 
 ![FlexDrop operations dashboard: 3D IIITDM Kurnool world with live routes, KPIs and decision log](docs/images/operations-dashboard.jpg)
 
@@ -35,9 +39,9 @@ This repository contains the **complete working system**:
 | | |
 |---|---|
 | ![Student checkout: standard vs flexible delivery with a reward](docs/images/checkout-options.jpg) | ![Simulation results: FlexDrop vs today's dispatch](docs/images/results.jpg) |
-| **Student checkout**: standard vs flexible delivery, reward priced from expected savings | **Results**: cost, distance, on-time and coordination across 5 dispatch policies |
+| **Student checkout**: standard vs flexible delivery, reward priced from expected savings | **Results**: cost, distance, on-time and coordination across dispatch policies |
 | ![Hilltop IIITDM Kurnool campus](docs/images/hilltop-campus.jpg) | ![The single main gate with the trilingual name panel](docs/images/main-gate.jpg) |
-| **Hilltop campus**: academic area, clock tower, hostel wings, Jagannathagattu hills | **One entrance**: every rider's Swiggy or Instamart uniform is checked at the main gate |
+| **Hilltop campus**: academic area, clock tower, hostel wings, Jagannathagattu hills | **One entrance**: every delivery partner is checked at the main gate |
 | ![World overview by day](docs/images/world-overview-day.jpg) | ![World overview at night](docs/images/world-overview-night.jpg) |
 | **Day**: Kurnool city, NH 40, Nandyal Checkpost and the campus | **Night**: lit windows, signs, street lamps and vehicle lights |
 | ![Instamart rider in uniform](docs/images/instamart-rider.jpg) | ![Restaurant signboard at night](docs/images/restaurant-night.jpg) |
@@ -62,27 +66,26 @@ including a 3-minute demo script.
 
 ## Headline results (simulation, synthetic data)
 
-Each run covers 4 hours of evening demand. Costs are hypothetical modelling assumptions
-(see [docs/assumptions.md](docs/assumptions.md)). Generate the results with `flexdrop pipeline`;
-the full tables are in [reports/SUMMARY.md](reports/SUMMARY.md) and
-[reports/ROBUSTNESS.md](reports/ROBUSTNESS.md).
+Four hours of evening demand, 480 orders placed on campus. Costs are modelling assumptions calibrated so
+that solo delivery costs about the published ₹55-60 per order ([docs/data_sources.md](docs/data_sources.md)).
+Full tables: [reports/SUMMARY.md](reports/SUMMARY.md), [reports/ROBUSTNESS.md](reports/ROBUSTNESS.md),
+[reports/SENSITIVITY.md](reports/SENSITIVITY.md).
 
-| Scenario | Policy | Cost / order | Distance / order | On-time rate (approved window) |
+| Scenario | Policy | Cost / order (incl. rewards) | Distance / order | On-time (approved window) |
 |---|---|---:|---:|---:|
-| Campus (470 orders) | Independent dispatch | ₹78.56 | 4.56 km | 90.2% |
-| | Conventional batching | ₹73.78 (−6.1%) | 4.16 km | 92.1% |
-| | **FlexDrop L1** | **₹66.21 (−15.7%)** | **3.30 km** | **92.8%** |
-| City (404 orders) | Independent dispatch | ₹83.14 | 5.00 km | 95.8% |
-| | Conventional batching | ₹79.76 (−4.1%) | 4.67 km | 95.3% |
-| | **FlexDrop L1** | **₹72.84 (−12.4%)** | **3.92 km** | **95.0%** |
+| Campus (480 delivered) | Independent dispatch | ₹57.47 | 4.56 km | 90.2% |
+|  | Conventional batching | ₹53.89 (-6.2%) | 4.16 km | 91.9% |
+|  | Fixed offer (10 min, ₹5) for everyone | ₹49.76 (-13.4%) | 3.68 km | 89.1% |
+|  | **FlexDrop L1 (Campus Waves)** | ₹49.16 (-14.4%) | 3.44 km | 91.7% |
+| City (416 delivered) | Independent dispatch | ₹60.76 | 5.00 km | 95.8% |
+|  | Conventional batching | ₹58.28 (-4.1%) | 4.65 km | 96.0% |
+|  | Fixed offer (10 min, ₹5) for everyone | ₹57.56 (-5.3%) | 4.59 km | 95.0% |
+|  | **FlexDrop L1 (Campus Waves)** | ₹53.11 (-12.6%) | 3.94 km | 95.8% |
 
-FlexDrop costs include the rewards paid to flexible customers. Over 5 independent scenario seeds,
-FlexDrop L1 cuts cost by **15.5% ± 1.5** (campus) and **10.8% ± 1.3** (city), with on-time rate
-unchanged within noise (+0.1 ± 2.1 pp and +0.3 ± 2.9 pp). Food-quality violations are 0 for
-FlexDrop L1 in both scenarios. Optimisation P95 latency is about 50 ms. The proposal's pilot
-acceptance criteria (≥5% cost reduction, ≤1pp on-time decline, zero food-safety violations,
-latency < 5 s) are met in these runs. The ablation `flexdrop_noflex` shows how much of the gain
-comes from customer flexibility and how much from the optimiser alone.
+Over 5 other scenario seeds FlexDrop cuts cost by **15.8% ± 1.7** on campus and **10.6% ± 1.0** in the city,
+with on-time rate within noise (-1.0 ± 2.7 pp and +0.3 ± 2.0 pp). On campus a fixed offer comes close on cost;
+the difference there is on-time delivery and the share of orders pooled. Partner earnings per engaged hour are
+about 2% lower than with independent dispatch, which a pilot has to watch.
 
 ## Run it
 
@@ -106,7 +109,7 @@ pip install -c constraints.txt -e ".[dev]"   # exact verified versions
 
 pytest -q                       # 100+ unit, optimisation, simulation & API tests
 flexdrop demo                   # scripted end-to-end run through the real HTTP API
-flexdrop pipeline               # data -> training -> calibration -> 5-policy comparison (~2 min)
+flexdrop pipeline               # data -> training -> calibration -> 6-policy comparison (about 10 min)
 flexdrop serve --port 8000      # API at http://127.0.0.1:8000/docs
 ```
 
@@ -174,7 +177,14 @@ render.yaml            one-click public demo on Render (free, no Docker)
 * [Algorithms](docs/algorithms.md) and [mathematical model](docs/math_model.md)
 * [API specification](docs/api.md) and [database design](docs/database.md)
 * [Setup & execution](docs/setup.md) and [deployment (no Docker)](docs/deployment.md)
-* [Simulation & results](docs/simulation.md), [security](docs/security.md), [assumptions & decisions](docs/assumptions.md)
+* [Simulation & results](docs/simulation.md), [security](docs/security.md), [assumptions & decisions](docs/assumptions.md), [data sources](docs/data_sources.md)
+
+## Swiggy MCP
+
+`src/flexdrop/swiggy/` holds a small MCP client (Streamable HTTP, OAuth 2.1 with PKCE) and a sandbox server
+with the same tool names and arguments as Swiggy's [published reference](https://mcp.swiggy.com/builders/docs/).
+The Studio demo uses the sandbox and places no real order. `flexdrop mcp-demo` runs the journey from the
+terminal; `--live` signs in to Swiggy for read-only discovery (written to the reference, not yet run live).
 
 ## Honest scope statement
 

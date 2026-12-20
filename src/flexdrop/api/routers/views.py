@@ -15,12 +15,14 @@ from flexdrop.api.deps import get_ctx
 from flexdrop.api.security import Principal, require
 from flexdrop.db.base import utcnow
 from flexdrop.db.models import OrderRow, PartnerRow, PlanRow, StoreRow
+from flexdrop.domain.models import GeoPoint
 from flexdrop.errors import BusinessRuleError
 from flexdrop.schemas import OrderOut, PartnerOut, PlanOut, StoreOut
 from flexdrop.services import catalog
 from flexdrop.services.common import plan_row_to_out
 from flexdrop.services.context import AppContext
 from flexdrop.services.orders import OrderService
+from flexdrop.services.waves import wave_status
 
 router = APIRouter(prefix="/v1", tags=["views"])
 
@@ -116,6 +118,19 @@ def list_plans(
         q = q.where(PlanRow.status.in_(wanted))
     with ctx.db.session() as s:
         return [plan_row_to_out(r) for r in s.scalars(q)]
+
+
+@router.get("/waves", summary="Orders near a drop point that a new order could ride along with")
+def campus_waves(
+    lat: float = Query(ge=-90, le=90),
+    lng: float = Query(ge=-180, le=180),
+    as_of: datetime | None = None,
+    zone: str | None = ZONE,
+    ctx: AppContext = Depends(get_ctx),
+    _: Principal = Depends(require("dispatch", "checkout")),
+) -> dict[str, Any]:
+    with ctx.db.session() as s:
+        return wave_status(s, ctx.engine_config, ctx.models, GeoPoint(lat, lng), as_of or utcnow(), zone)
 
 
 @router.get("/reports/simulation", summary="Simulation comparison produced by `flexdrop pipeline`")

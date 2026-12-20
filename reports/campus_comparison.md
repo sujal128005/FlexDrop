@@ -1,35 +1,36 @@
 ### Scenario: `campus`
 
-| Metric | `independent` | `batching` | `flexdrop_noflex` | `flexdrop` | `flexdrop_l3` |
-|---|---:|---:|---:|---:|---:|
-| Orders delivered | 469 | 469 | 469 | 470 | 469 |
-| Fulfilment cost / order incl. rewards (INR) | 78.56 | 73.78 | 70.63 | 66.21 | 63.05 |
-| Delivery cost / order excl. rewards (INR) | 78.56 | 73.78 | 70.63 | 61.71 | 58.63 |
-| Rewards / order (INR) | 0 | 0 | 0 | 4.5 | 4.418 |
-| Distance / order (km) | 4.564 | 4.155 | 3.95 | 3.303 | 3.063 |
-| Orders per route | 0.9832 | 1.076 | 1.173 | 1.446 | 1.574 |
-| Coordinated share of orders | 0 | 0.1876 | 0.3369 | 0.6277 | 0.7186 |
-| On-time rate (within approved window) | 0.9019 | 0.9211 | 0.8849 | 0.9277 | 0.8934 |
-| Delivered by standard promise | 0.9019 | 0.9211 | 0.8849 | 0.766 | 0.7143 |
-| Avg click-to-door (min) | 29.77 | 29.69 | 30.16 | 32.26 | 32.86 |
-| P90 click-to-door (min) | 40.49 | 41.74 | 41.86 | 44.96 | 45.22 |
-| Food-quality violations | 0 | 4 | 2 | 0 | 1 |
-| Partner earnings / engaged hour (INR) | 172.5 | 169.9 | 169 | 168.2 | 166.9 |
-| Orders / partner engaged hour | 2.284 | 2.398 | 2.493 | 2.844 | 2.972 |
-| Avg partner wait at store (min) | 2.656 | 3.138 | 2.986 | 2.557 | 2.595 |
-| Flexible-offer acceptance rate | 0 | 0 | 0 | 0.6256 | 0.6158 |
-| Share of orders on flexible delivery | 0 | 0 | 0 | 0.5292 | 0.5208 |
-| Flexibility used / approved | 0 | 0 | 0 | 0.1547 | 0.1898 |
-| Fallback (late-risk) routes | 42 | 16 | 12 | 5 | 4 |
-| Re-optimisation events | 55 | 42 | 54 | 63 | 54 |
-| Insertions into live routes | 0 | 0 | 0 | 0 | 43 |
-| Optimisation latency P95 (ms) | 57.2 | 35.62 | 49.57 | 50.86 | 61.21 |
+| Metric | `independent` | `batching` | `flexdrop_noflex` | `static_offer` | `flexdrop` | `flexdrop_l3` |
+|---|---:|---:|---:|---:|---:|---:|
+| Orders delivered | 469 | 471 | 470 | 470 | 469 | 470 |
+| Fulfilment cost / order incl. rewards (INR) | 57.47 | 53.89 | 50.95 | 49.76 | 49.16 | 46.66 |
+| Delivery cost / order excl. rewards (INR) | 57.47 | 53.89 | 50.95 | 48.92 | 46.29 | 43.85 |
+| Rewards / order (INR) | 0 | 0 | 0 | 0.8404 | 2.874 | 2.806 |
+| Distance / order (km) | 4.564 | 4.16 | 3.87 | 3.683 | 3.44 | 3.204 |
+| Orders per route | 0.9832 | 1.078 | 1.181 | 1.257 | 1.383 | 1.506 |
+| Coordinated share of orders | 0 | 0.1826 | 0.3447 | 0.4404 | 0.58 | 0.666 |
+| On-time rate (within approved window) | 0.9019 | 0.9193 | 0.8894 | 0.8915 | 0.9168 | 0.9149 |
+| Delivered by standard promise | 0.9019 | 0.9193 | 0.8894 | 0.8277 | 0.7527 | 0.7489 |
+| Avg click-to-door (min) | 29.77 | 29.6 | 30.11 | 30.86 | 31.88 | 32.27 |
+| P90 click-to-door (min) | 40.49 | 41.27 | 42.16 | 42.89 | 43.92 | 44.26 |
+| Food-quality violations | 0 | 5 | 3 | 0 | 0 | 0 |
+| Partner earnings / engaged hour (INR) | 126.6 | 124.6 | 123.5 | 123.6 | 123.7 | 122.9 |
+| Orders / partner engaged hour | 2.284 | 2.399 | 2.516 | 2.624 | 2.776 | 2.914 |
+| Avg partner wait at store (min) | 2.656 | 3.171 | 3.138 | 2.933 | 2.612 | 2.61 |
+| Flexible-offer acceptance rate | 0 | 0 | 0 | 0.2836 | 0.5172 | 0.5074 |
+| Share of orders on flexible delivery | 0 | 0 | 0 | 0.1625 | 0.4375 | 0.4292 |
+| Flexibility used / approved | 0 | 0 | 0 | 0.1437 | 0.1691 | 0.1916 |
+| Fallback (late-risk) routes | 42 | 16 | 13 | 12 | 4 | 6 |
+| Re-optimisation events | 55 | 41 | 49 | 49 | 54 | 59 |
+| Insertions into live routes | 0 | 0 | 0 | 0 | 0 | 35 |
+| Optimisation latency P95 (ms) | 351.2 | 230.7 | 221.6 | 217.4 | 239.1 | 304.2 |
 
 Relative change vs `independent`:
 
 | Policy | Cost / order | Distance / order | On-time rate (pp) | Avg click-to-door |
 |---|---:|---:|---:|---:|
-| `batching` | -6.1% | -8.9% | +1.9 | -0.3% |
-| `flexdrop_noflex` | -10.1% | -13.4% | -1.7 | +1.3% |
-| `flexdrop` | -15.7% | -27.6% | +2.6 | +8.4% |
-| `flexdrop_l3` | -19.7% | -32.9% | -0.9 | +10.4% |
+| `batching` | -6.2% | -8.8% | +1.7 | -0.6% |
+| `flexdrop_noflex` | -11.3% | -15.2% | -1.3 | +1.1% |
+| `static_offer` | -13.4% | -19.3% | -1.0 | +3.7% |
+| `flexdrop` | -14.4% | -24.6% | +1.5 | +7.1% |
+| `flexdrop_l3` | -18.8% | -29.8% | +1.3 | +8.4% |

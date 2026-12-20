@@ -42,6 +42,13 @@ class RouteSequencer:
         self.pessimistic = travel.scaled(cfg.optimizer.risk_travel_factor)
         self._group_cache: dict[tuple[str, ...], tuple[list[list[float]], list[list[float]]]] = {}
 
+    def drop_service(self, previous_drop: GeoPoint | None, drop: GeoPoint) -> float:
+        """Handover minutes at ``drop``; shorter when the previous stop was a drop at the same gate."""
+        tp = self.cfg.travel
+        if previous_drop is not None and self.travel.km(previous_drop, drop) <= tp.same_gate_radius_km:
+            return tp.same_gate_service_min
+        return tp.drop_service_min
+
     def best_route(
         self,
         partner_id: str,
@@ -78,6 +85,7 @@ class RouteSequencer:
         lam = opt.flex_minute_penalty
         late_pen = opt.late_minute_penalty
         svc_p, svc_d = tp.pickup_service_min, tp.drop_service_min
+        svc_gate, gate_km = tp.same_gate_service_min, tp.same_gate_radius_km
         max_wait = opt.max_store_wait_min + EPS
         max_dur = opt.max_route_duration_min + EPS
         # inline route cost: max(pay, floor) + fixed  (identical to CostModel.route_cost(...).total)
@@ -138,7 +146,8 @@ class RouteSequencer:
                     late = arr - latest[i]
                     if late < 0.0:
                         late = 0.0
-                    dep = arr + svc_d
+                    # a second handover at the same gate is quicker than a fresh stop
+                    dep = arr + (svc_gate if node > n and row_k[dn] <= gate_km else svc_d)
                     if enforce and (late > EPS or arr - ready[i] > max_age[i] + EPS or dep - start_at > max_dur):
                         continue
                     s = min(max(0.0, arr - promised[i]), allowance[i])
@@ -189,6 +198,7 @@ class RouteSequencer:
         tp = self.cfg.travel
         t, loc, dist, flex_sum, late_sum = start_at, start_location, 0.0, 0.0, 0.0
         on_board = set(picked)
+        last_drop: GeoPoint | None = None
         path: list[tuple[int, StopType, float, float, float]] = []
         for oid, stop_type in sequence:
             i = index[oid]
@@ -201,6 +211,7 @@ class RouteSequencer:
                 dep = arr + wait + tp.pickup_service_min
                 dist += self.travel.km(loc, o.pickup)
                 loc = o.pickup
+                last_drop = None
                 on_board.add(oid)
             else:
                 if oid not in on_board:
@@ -212,9 +223,9 @@ class RouteSequencer:
                     late > EPS or arr - o.predicted_ready_at > o.planning_age_limit(self.cfg.quality) + EPS
                 ):
                     return None
-                dep = arr + tp.drop_service_min
+                dep = arr + self.drop_service(last_drop, o.drop)
                 dist += self.travel.km(loc, o.drop)
-                loc = o.drop
+                loc = last_drop = o.drop
                 flex_sum += min(max(0.0, arr - o.promised_at), o.max_extra_wait)
                 late_sum += late
             if enforce and dep - start_at > opt.max_route_duration_min + EPS:
@@ -241,6 +252,7 @@ class RouteSequencer:
         tt = self.pessimistic.minutes
         tp = self.cfg.travel
         t, loc, violations = start_at, start_location, 0
+        last_drop: GeoPoint | None = None
         for i, stop_type, *_ in path:
             o = orders[i]
             if stop_type == StopType.PICKUP:
@@ -248,13 +260,14 @@ class RouteSequencer:
                 ready = o.ready_p90_at if o.id not in picked else arr
                 t = max(arr, ready) + tp.pickup_service_min
                 loc = o.pickup
+                last_drop = None
             else:
                 arr = t + tt(loc, o.drop)
                 too_old = arr - o.predicted_ready_at > o.planning_age_limit(self.cfg.quality) + EPS
                 if arr > o.latest_delivery_at + EPS or too_old:
                     violations += 1
-                t = arr + tp.drop_service_min
-                loc = o.drop
+                t = arr + self.drop_service(last_drop, o.drop)
+                loc = last_drop = o.drop
         return violations
 
     def _build_plan(

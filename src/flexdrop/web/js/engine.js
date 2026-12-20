@@ -126,7 +126,7 @@ export class Engine {
   }
 
   /** Synthetic demand: students at hostel gates order from nearby restaurants / nearest Instamart. */
-  async generateOrders(n) {
+  async generateOrders(n, onProgress) {
     const food = this.world.stores.filter((s) => s.category === 'FOOD');
     const grocery = this.world.stores.filter((s) => s.category === 'GROCERY');
     const gates = this.world.gates;
@@ -134,6 +134,7 @@ export class Engine {
     let created = 0;
     let flex = 0;
     for (let i = 0; i < n; i += 1) {
+      onProgress?.(i + 1, n);
       const gate = Math.random() < 0.85 ? pick(gates.filter((g) => g.on_campus)) : pick(gates);
       let store;
       let items;
@@ -250,9 +251,9 @@ export class Engine {
     });
   }
 
-  generateNow(n) {
+  generateNow(n, onProgress) {
     return this.run(async () => {
-      const res = await this.generateOrders(n);
+      const res = await this.generateOrders(n, onProgress);
       await this.refresh();
       return res;
     });

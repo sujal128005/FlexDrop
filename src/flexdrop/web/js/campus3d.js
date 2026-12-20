@@ -1202,9 +1202,9 @@ export class Campus3D {
     for (const z of [-10, 10]) this.glowSprite(g, -2.6, 9, z, 7, this.lampGlow);
     g.position.set(gx, 0, gz);
     this.scene.add(shadowed(g));
-    this.pickable(g, 'Main gate: the only entrance to IIITDM Kurnool. Riders show their Swiggy or Instamart uniform here.');
+    this.pickable(g, 'Main gate: the only entrance to IIITDM Kurnool. Delivery partners are verified here.');
     this.placeLabel('Main gate (only entrance)', 'gate', V(gx - 4, gz), 22);
-    this.zoomTag(g, V(gx, gz), 26, 'IIITDM Kurnool main gate', 'Single entrance · uniform check for every delivery rider', null);
+    this.zoomTag(g, V(gx, gz), 26, 'IIITDM Kurnool main gate', 'Single entrance · every delivery partner is checked here', null);
     this.landmarks.push({ name: 'Main gate', pos: V(gx, gz), forward: V(-1, 0) });
     for (const z of [-10, 10, -16.5, 16.5]) this.obstacle(V(gx, gz + z), 2.5, 'gate');
     for (const z of [-11.4, 11.4]) this.obstacle(V(gx + 12, gz + z), 0.8, 'canopy column');
@@ -1460,7 +1460,7 @@ export class Campus3D {
       g.lookAt(site.pos.clone().add(site.forward));
       this.scene.add(shadowed(g));
       this.label(gate.id, 'hostel', 31, g);
-      this.zoomTag(g, site.pos, 35, gate.name, `${this.world.campus || 'Campus'} hostel · riders hand over at the wing entrance`, null);
+      this.zoomTag(g, site.pos, 35, gate.name, `${this.world.campus || 'Campus'} hostel · delivery partners hand over at the wing entrance`, null);
       this.pickable(g, `${gate.name} (${this.world.campus || 'campus'} hostel)`);
       site.roofY = 27;
     });
@@ -2432,7 +2432,7 @@ export class Campus3D {
     u.halo.material.color.set(color);
     u.marker.material.color.set(color);
     rider.badge.element.className = `scene-label rider ${insta ? 'instamart' : 'swiggy'}`;
-    rider.badge.element.textContent = insta ? 'Instamart rider' : role === 'mixed' ? 'Swiggy + Instamart' : 'Swiggy rider';
+    rider.badge.element.textContent = insta ? 'Instamart partner' : role === 'mixed' ? 'Food + Instamart' : 'Delivery partner';
   }
 
   /** Roadside waiting spot near a location; riders are spread out so they never stack. */
@@ -2466,7 +2466,7 @@ export class Campus3D {
         rider.group.traverse((o) => { o.castShadow = false; });
         this.ridersGroup.add(rider.group);
         this.riders.set(p.id, rider);
-        this.pickable(rider.group, `Rider ${p.id}`);
+        this.pickable(rider.group, `Delivery partner ${p.id}`);
       }
       const view = planViews.get(p.id) || null;
       rider.view = view;
@@ -2477,8 +2477,8 @@ export class Campus3D {
       u.lamp.visible = Boolean(view) && this.mode === 'night';
       const uniform = rider.role === 'instamart' ? 'Instamart uniform' : 'Swiggy uniform';
       const tip = view
-        ? `Rider ${p.id} (${uniform}) · ${view.plan.order_ids.length} order(s) · ${view.plan.order_ids.length > 1 ? 'coordinated route' : 'single order'}`
-        : `Rider ${p.id} (${uniform}) · idle, waiting at the roadside`;
+        ? `Delivery partner ${p.id} (${uniform}) · ${view.plan.order_ids.length} order(s) · ${view.plan.order_ids.length > 1 ? 'coordinated route' : 'single order'}`
+        : `Delivery partner ${p.id} (${uniform}) · idle, waiting at the roadside`;
       rider.group.traverse((o) => {
         if (o.isMesh) {
           o.userData.tip = tip;
@@ -2502,11 +2502,10 @@ export class Campus3D {
   /** A rider crossed into the campus: uniform check at the main gate. */
   verifyAtGate(rider) {
     this.verifications += 1;
-    const brand = rider.role === 'instamart' ? 'Instamart' : 'Swiggy';
     this.barrier.until = this.clock.elapsedTime + 1.8;
     const holder = new THREE.Group();
     holder.position.set(this.gatePos.x + 16, this.heightAt(this.gatePos.x, this.gatePos.z), this.gatePos.z + 8);
-    const lbl = this.label(`✓ ${brand} uniform verified · entry ${this.verifications}`, 'verify', 6, holder);
+    const lbl = this.label(`✓ Partner verified · entry ${this.verifications}`, 'verify', 6, holder);
     this.fxGroup.add(holder);
     this.effects.push({ ring: null, holder, lbl, age: 0, base: 6 });
   }
@@ -2577,7 +2576,7 @@ export class Campus3D {
       const color = new THREE.Color(colorFor(plan.plan_id));
       const group = new THREE.Group();
       const view = { plan, legs, color, group, grouped, materials: [], labels: [] };
-      const tip = `Plan ${shortId(plan.plan_id)} · rider ${plan.partner_id} · ${plan.order_ids.length} order(s) · ${fmtSaving(plan.expected_savings)}`;
+      const tip = `Plan ${shortId(plan.plan_id)} · partner ${plan.partner_id} · ${plan.order_ids.length} order(s) · ${fmtSaving(plan.expected_savings)}`;
       if (pts.length >= 2) {
         const path = new THREE.CurvePath();
         const lifted = densify(pts, 6).map((q) => q.setY(this.heightAt(q.x, q.z) + 0.8));
@@ -2901,7 +2900,7 @@ export class Campus3D {
       this.highlight = null;
       return;
     }
-    this.followText.textContent = `Following rider ${partnerId}`;
+    this.followText.textContent = `Following delivery partner ${partnerId}`;
     if (planId) this.highlight = planId;
     const r = this.riders.get(partnerId);
     if (r) {

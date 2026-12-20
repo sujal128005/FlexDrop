@@ -141,7 +141,8 @@ In a new notebook (https://colab.research.google.com), run each block as a cell:
 
 ```python
 from google.colab import files
-files.upload()   # choose FlexDrop_Nexara9.zip
+
+files.upload()  # choose FlexDrop_Nexara9.zip
 ```
 
 ```python
@@ -161,8 +162,10 @@ To open the browser prototype (Colab shows a link that opens it in a new tab):
 
 ```python
 import sys
-sys.path.insert(0, "/content/flexdrop/src")   # import the package without restarting the runtime
+
+sys.path.insert(0, "/content/flexdrop/src")  # import the package without restarting the runtime
 from flexdrop.colab import launch
+
 launch()
 ```
 

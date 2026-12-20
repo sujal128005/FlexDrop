@@ -26,15 +26,20 @@ DEFAULT_SECRET = "dev-only-pseudonymization-secret-change-me"  # noqa: S105 - de
 
 @dataclass(frozen=True)
 class CostParams:
-    """Fulfilment cost model (see docs/math_model.md section 2)."""
+    """Fulfilment cost model (see docs/math_model.md section 2).
 
-    base_route_fee: float = 22.0  # paid to the partner per dispatched route
-    per_km: float = 7.0  # partner pay per road-km (approach + route)
-    per_engaged_minute: float = 0.8  # partner pay per engaged minute (incl. waiting)
-    extra_drop_fee: float = 12.0  # partner bonus for every drop beyond the first
-    platform_overhead_per_route: float = 3.0  # platform cost of dispatching one route
-    coordination_overhead_per_extra_order: float = 1.5  # support/ops cost of coordination
-    min_partner_hourly_earnings: float = 140.0  # earnings floor per engaged hour (top-up)
+    Calibrated so that independent dispatch lands on the public estimate of about INR 55-60
+    delivery cost per food order (Elara Capital, May 2026); the earnings floor sits above the
+    INR 102 per logged-in hour that Zomato reported for 2025. See docs/data_sources.md.
+    """
+
+    base_route_fee: float = 16.0  # paid to the partner per dispatched route
+    per_km: float = 5.0  # partner pay per road-km (approach + route)
+    per_engaged_minute: float = 0.6  # partner pay per engaged minute (incl. waiting)
+    extra_drop_fee: float = 8.0  # partner bonus for every drop beyond the first
+    platform_overhead_per_route: float = 2.0  # platform cost of dispatching one route
+    coordination_overhead_per_extra_order: float = 1.0  # support/ops cost of coordination
+    min_partner_hourly_earnings: float = 110.0  # earnings floor per engaged hour (top-up)
 
 
 @dataclass(frozen=True)
@@ -44,6 +49,9 @@ class TravelParams:
     leg_overhead_min: float = 1.0  # parking / starting per leg
     pickup_service_min: float = 2.0
     drop_service_min: float = 2.5
+    # Campus gate handover: the next drop at the same gate needs no parking, call or walk-up.
+    same_gate_service_min: float = 1.0
+    same_gate_radius_km: float = 0.05
     approach_estimate_km: float = 2.0  # typical partner-to-store distance used for promises
     tz_offset_min: int = 330  # IST, used for time-of-day features
 
@@ -67,12 +75,14 @@ class QualityParams:
 @dataclass(frozen=True)
 class FlexParams:
     wait_options_min: tuple[int, ...] = (5, 10, 15)
-    reward_min: int = 5
+    reward_min: int = 3
     reward_max: int = 30
     reward_step: int = 1
     max_reward_share: float = 0.6  # reward <= share x expected attributable savings
     min_expected_margin: float = 1.0  # minimum expected net INR per accepted offer
     offer_ttl_min: float = 10.0
+    # Wait Guarantee: a flexible order delivered after its approved window pays this multiple.
+    late_reward_multiplier: float = 2.0
     expected_detour_km: float = 0.6  # marginal detour of adding an order to a group
     expected_extra_minutes: float = 4.0  # marginal engaged minutes of adding an order
     quality_margin_min: float = 5.0  # safety margin kept from the food-quality limit

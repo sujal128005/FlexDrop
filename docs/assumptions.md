@@ -7,10 +7,10 @@ listed here so it can be reviewed and changed.
 
 | # | Assumption | Value / rule | Where to change |
 |---|---|---|---|
-| A1 | All costs are hypothetical, not Swiggy figures | base ₹22/route, ₹7/km, ₹0.8/engaged min, ₹12 per extra drop, ₹3 platform overhead, ₹1.5 coordination overhead | `CostParams` |
-| A2 | Partner earnings floor | ₹140 per engaged hour (top-up when route pay falls below it) | `CostParams.min_partner_hourly_earnings` |
+| A1 | Cost split is our assumption, calibrated so solo delivery costs about the published ₹55-60 per order ([data_sources.md](data_sources.md)) | base ₹16/route, ₹5/km, ₹0.6/engaged min, ₹8 per extra drop, ₹2 platform overhead, ₹1 coordination overhead | `CostParams` |
+| A2 | Partner earnings floor | ₹110 per engaged hour (top-up when route pay falls below it) | `CostParams.min_partner_hourly_earnings` |
 | A3 | Rewards are paid on delivery even if no coordination happened | priced in through the coordination probability `q` | `engines/incentive.py` |
-| A4 | Reward bounds | ₹5–30, at most 60% of expected attributable savings, ≥ ₹1 expected margin | `FlexParams` |
+| A4 | Reward bounds | ₹3-30, at most 60% of expected attributable savings, ≥ ₹1 expected margin | `FlexParams` |
 | A5 | Wait options | 5 / 10 / 15 minutes | `FlexParams.wait_options_min` |
 | A6 | Food-age limits from readiness | hot 40, chilled 60, frozen 45, ambient 180 min; 5 min readiness uncertainty | `QualityParams` |
 | A7 | Partner protection | ≤ 5 min predicted wait at a store (just-in-time dispatch), routes ≤ 80 min, ≤ 2 route changes | `OptimizerParams` |
@@ -21,17 +21,20 @@ listed here so it can be reviewed and changed.
 | A12 | Delivery-time measure | Arrival at the drop point (handover starts) | `routing.py` |
 | A13 | Time zone for time-of-day features | IST (UTC+5:30) | `TravelParams.tz_offset_min` |
 | A14 | Deployment levels | L1 same-category groups ≤ 3; L2 cross-category; L3 groups ≤ 4 + insertion into unstarted routes | `EngineConfig.for_level` |
+| A15 | Same-gate handover: a second drop within 50 m of the previous one takes less time | 1.0 min instead of a full drop service; effect isolated in [SENSITIVITY.md](../reports/SENSITIVITY.md) | `TravelParams.same_gate_service_min` |
+| A16 | Wait Guarantee: a flexible order delivered after the approved window earns double reward | ×2 | `FlexParams.late_reward_multiplier` |
+| A17 | Minimum reward offered | ₹3 | `FlexParams.reward_min` |
 
 ## Simulation assumptions
 
 | # | Assumption |
 |---|---|
-| S1 | Campus: 35 restaurants and 2 Instamart stores within 0.6–3 km of a campus; 10 hostel gates; 12% of drops off campus; 90% student customers; 70 partners; evening demand of 1.3–2.6 orders/min |
+| S1 | Campus: 35 restaurants and 2 Instamart stores within 0.6-3 km of a campus; 10 hostel gates; 12% of drops off campus; 90% student customers; 70 partners; evening demand of 1.3-2.6 orders/min |
 | S2 | City: 60 restaurants and 4 stores in a 3.5 km area; 400 dispersed drop points; 15% students; 76 partners |
 | S3 | Ground-truth preparation: store base time × item factor + load + an evening peak bump, with lognormal noise (σ = 0.18 food, 0.20 grocery) |
 | S4 | Ground-truth travel: 19 km/h × time-of-day congestion, lognormal noise (σ = 0.15) |
-| S5 | Customer utility for an offer: `−1.8 + 0.22·r − 0.16·m·(0.5 + urgency) + 1.6·price_sensitivity + 0.4·student`; multinomial-logit choice between tiers and standard |
-| S6 | 2% of orders cancel 1–12 min after placement; restaurants signal delays > 2 min about 3 min before the predicted ready time |
+| S5 | Customer utility for an offer: `-1.8 + 0.22·r - 0.16·m·(0.5 + urgency) + 1.6·price_sensitivity + 0.4·student`; multinomial-logit choice between tiers and standard |
+| S6 | 2% of orders cancel 1-12 min after placement; restaurants signal delays > 2 min about 3 min before the predicted ready time |
 | S7 | Idle partners reposition (unpaid) to the nearest demand hub; partner drop-out rate 1%/hour |
 | S8 | Decision epoch 1 min; CP-SAT time limit 1 s with a single worker in simulation (determinism) |
 | S9 | Models are trained on a scenario with a different seed from the evaluation scenarios (no leakage) |
@@ -40,7 +43,7 @@ listed here so it can be reviewed and changed.
 
 | Proposed | Delivered | Rationale and upgrade path |
 |---|---|---|
-| FastAPI, PostgreSQL, OR-Tools CP-SAT, scikit-learn | ✅ as proposed | — |
+| FastAPI, PostgreSQL, OR-Tools CP-SAT, scikit-learn | ✅ as proposed | n/a |
 | XGBoost | scikit-learn `HistGradientBoostingRegressor` | Same model family (histogram gradient boosting) and no extra native dependency. Swap in via `LearnedPrepTime`/`LearnedTravelTime` |
 | Kafka | Synchronous REST events (`/v1/plans/{id}/events`) | Events need per-plan ordering and synchronous CRE answers; a Kafka consumer can call the same service functions |
 | Redis | Not needed (state in PostgreSQL, idempotency in DB) | Add a shared-store rate limiter for multi-instance global limits |

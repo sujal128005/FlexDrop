@@ -36,7 +36,7 @@ Two stages (`engines/compatibility.py`):
    | Ready times > 12 min apart | `ready_gap_too_large` |
    | Combined path > 1.6 × the longer solo trip | `detour_too_large` |
 
-2. **Score** (0–1) from distance saving, ready-time alignment and direction similarity. The score
+2. **Score** (0-1) from distance saving, ready-time alignment and direction similarity. The score
    only ranks neighbours during candidate generation; the optimiser makes the economic decision.
 
 Group feasibility requires every pair to be compatible and the group-level handling and capacity
@@ -54,7 +54,7 @@ Runs once per decision epoch (default: 1 minute; the API runs it whenever dispat
    singletons, pairs from the top-k neighbours, then triples and quads whose pairs are all
    compatible. The group budget is bounded.
 4. **Price columns.** Each group is sequenced exactly for each of its nearest partners. The column
-   value is `β·|G| − J`.
+   value is `β·|G| - J`.
 5. **Insertion columns** (Level 3). A pending order may join a route whose partner has not yet
    reached the first stop, if the marginal objective beats a solo dispatch by a margin.
 6. **Fallback columns.** A due order with no feasible strict column gets relaxed singleton columns
@@ -110,7 +110,7 @@ events.
    group. The saving is split equally between the two orders of a pair.
 2. Compute the local density of open orders and predict the coordination probability `q(m)`.
 3. Score the full grid of (wait option × reward) with one vectorised acceptance-model call.
-4. Pick the reward that maximises `p·(q·S̄ − r)` under the caps: the reward is at most 60% of the
+4. Pick the reward that maximises `p·(q·S̄ - r)` under the caps: the reward is at most 60% of the
    expected savings, and the expected margin is at least ₹1.
 5. Apply the food-quality guard to remove wait options that cannot be honoured without breaking
    the age limit.
@@ -124,10 +124,10 @@ When no trained artefact is present, or one fails to load, documented formulas a
 
 | Model | Prior |
 |---|---|
-| Prep | food: `base + 0.5·(items−1) + 0.4·load`; grocery: `3 + 0.35·items + 0.3·load`; P90 = `1.3·mean + 2` |
+| Prep | food: `base + 0.5·(items-1) + 0.4·load`; grocery: `3 + 0.35·items + 0.3·load`; P90 = `1.3·mean + 2` |
 | Travel | `1 + km / (20 km/h · congestion(hour)) · 60` |
-| Acceptance | `σ(−1.5 + 0.2r − 0.15m + 2(past − 0.5) + 0.3·student)` |
-| Coordination | `1 − exp(−(0.08·n_both + 0.02·n_pickup + 0.01·n_drop)(1 + m/10))`, clipped to [0.02, 0.95] |
+| Acceptance | `σ(-1.5 + 0.2r - 0.15m + 2(past - 0.5) + 0.3·student)` |
+| Coordination | `1 - exp(-(0.08·n_both + 0.02·n_pickup + 0.01·n_drop)(1 + m/10))`, clipped to [0.02, 0.95] |
 
 ## 8. Learning loop
 

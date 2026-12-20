@@ -312,6 +312,10 @@ class DispatchService:
                 order.status = "DELIVERED"
                 order.delivered_at = at
                 if order.mode == "FLEX":
+                    if (
+                        to_minutes(at) > to_minutes(order.promised_at) + order.max_extra_wait + 1e-6
+                    ):  # Wait Guarantee: we were late, so the reward is multiplied
+                        order.reward = order.reward * self.cfg.flex.late_reward_multiplier
                     order.reward_status = "CREDITED"
                 partner.lat, partner.lng = order.drop_lat, order.drop_lng
                 if all(o is None or o.status in ("DELIVERED", "CANCELLED") for o in orders.values()):

@@ -9,6 +9,7 @@ coordination strategy:
   store (<= 300 m), only when both standard promises hold; greedy selection; no flexibility.
 * ``flexdrop_noflex`` - FlexDrop optimiser (groups <= 3, CP-SAT) *without* flexible
   offers - ablation isolating the value of customer flexibility.
+* ``static_offer`` - fixed wait-and-save offer (10 min, INR 5) for everyone, same optimiser.
 * ``flexdrop``     - full FlexDrop (Level 1: same-category, groups <= 3, flexible offers,
   holds, CP-SAT).
 * ``flexdrop_l3``  - FlexDrop Level 3 (cross-category, groups <= 4, insertion).
@@ -27,6 +28,7 @@ class PolicySpec:
     description: str
     engine: EngineConfig
     offers_enabled: bool
+    static_offer: tuple[int, float] | None = None  # (extra minutes, reward) shown to everyone
 
 
 def _base(level: int, time_limit: float) -> EngineConfig:
@@ -59,6 +61,20 @@ def flexdrop_noflex_policy(time_limit: float = 1.0) -> PolicySpec:
     return PolicySpec("flexdrop_noflex", "FlexDrop optimiser without flexible offers (ablation)", cfg, False)
 
 
+def static_offer_policy(time_limit: float = 1.0) -> PolicySpec:
+    """Stand-in for a fixed wait-and-save toggle: one tier (10 min, INR 5) for every order.
+
+    Modelled on public descriptions of Swiggy's Eco Saver; it is not Swiggy's implementation.
+    """
+    return PolicySpec(
+        "static_offer",
+        "Fixed offer for everyone (10 min, INR 5), same optimiser",
+        _base(1, time_limit),
+        True,
+        (10, 5.0),
+    )
+
+
 def flexdrop_policy(time_limit: float = 1.0) -> PolicySpec:
     return PolicySpec(
         "flexdrop", "FlexDrop Level 1 (same-category, flexible offers, CP-SAT)", _base(1, time_limit), True
@@ -75,6 +91,7 @@ POLICIES = {
     "independent": independent_policy,
     "batching": batching_policy,
     "flexdrop_noflex": flexdrop_noflex_policy,
+    "static_offer": static_offer_policy,
     "flexdrop": flexdrop_policy,
     "flexdrop_l3": flexdrop_l3_policy,
 }

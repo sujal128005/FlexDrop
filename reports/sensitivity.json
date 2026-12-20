@@ -1,0 +1,88 @@
+{
+  "acceptance": [
+    {
+      "policy": "static_offer",
+      "shift": 0.0,
+      "flex_share": 0.16436666666666666,
+      "cost_change_pct": -13.09438958551964,
+      "on_time": 0.9174666666666665
+    },
+    {
+      "policy": "flexdrop",
+      "shift": 0.0,
+      "flex_share": 0.46609999999999996,
+      "cost_change_pct": -14.805641813603831,
+      "on_time": 0.9358666666666666
+    },
+    {
+      "policy": "static_offer",
+      "shift": -0.7,
+      "flex_share": 0.09356666666666667,
+      "cost_change_pct": -11.640777313357287,
+      "on_time": 0.9250333333333334
+    },
+    {
+      "policy": "flexdrop",
+      "shift": -0.7,
+      "flex_share": 0.3414,
+      "cost_change_pct": -13.816927589800898,
+      "on_time": 0.9304333333333333
+    },
+    {
+      "policy": "static_offer",
+      "shift": -1.4,
+      "flex_share": 0.04443333333333333,
+      "cost_change_pct": -10.404033891951203,
+      "on_time": 0.9071000000000001
+    },
+    {
+      "policy": "flexdrop",
+      "shift": -1.4,
+      "flex_share": 0.2159333333333333,
+      "cost_change_pct": -12.298427775449705,
+      "on_time": 0.9298000000000001
+    },
+    {
+      "policy": "static_offer",
+      "shift": -2.1,
+      "flex_share": 0.027999999999999997,
+      "cost_change_pct": -10.981694191639724,
+      "on_time": 0.8946666666666667
+    },
+    {
+      "policy": "flexdrop",
+      "shift": -2.1,
+      "flex_share": 0.11796666666666666,
+      "cost_change_pct": -11.042044978348942,
+      "on_time": 0.9145333333333333
+    },
+    {
+      "policy": "static_offer",
+      "shift": -2.8,
+      "flex_share": 0.0179,
+      "cost_change_pct": -10.855202285569677,
+      "on_time": 0.9035000000000001
+    },
+    {
+      "policy": "flexdrop",
+      "shift": -2.8,
+      "flex_share": 0.0574,
+      "cost_change_pct": -11.770612091886012,
+      "on_time": 0.9116666666666666
+    }
+  ],
+  "gate": [
+    {
+      "case": "no same-gate speed-up",
+      "cost_change_pct": -14.415361454054032,
+      "on_time": 0.9314,
+      "coordinated": 0.5983
+    },
+    {
+      "case": "same-gate handover (1.0 min)",
+      "cost_change_pct": -14.805641813603831,
+      "on_time": 0.9358666666666666,
+      "coordinated": 0.6008333333333333
+    }
+  ]
+}

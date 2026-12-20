@@ -21,7 +21,8 @@ In Google Colab or Jupyter:
 
 ```python
 from flexdrop.colab import launch
-launch()          # starts Studio in the background and opens it in a new browser tab
+
+launch()  # starts Studio in the background and opens it in a new browser tab
 ```
 
 `studio` builds a normal FlexDrop app and seeds a world modelled on **IIITDM Kurnool**
@@ -160,7 +161,7 @@ shorter wait are more attractive). The student checkout lets you make the choice
    releasing the delayed order without breaking anyone's approved window.
 5. **Kill switch ON**, then *Run optimiser*: FlexDrop steps aside (`FALLBACK_KILL_SWITCH`) and
    standard dispatch continues. Turn it off again.
-6. **Results:** −15.7% cost per order on campus with on-time unchanged, and the robustness table.
+6. **Results:** -14.4% cost per order on campus with on-time slightly higher (90.2% to 91.7%), and the robustness table.
 
 ## Production use
 

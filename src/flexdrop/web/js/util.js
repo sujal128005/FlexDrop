@@ -109,6 +109,7 @@ export const POLICY_LABELS = {
   independent: 'Independent dispatch',
   batching: 'Conventional batching',
   flexdrop_noflex: 'Optimiser only (no flexibility)',
+  static_offer: 'Fixed offer (Eco Saver-style)',
   flexdrop: 'FlexDrop (Level 1)',
   flexdrop_l3: 'FlexDrop Level 3',
 };

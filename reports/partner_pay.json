@@ -1,0 +1,37 @@
+{
+  "one order per partner": {
+    "fulfilment_cost_per_order": 56.247175,
+    "partner_pay_total": 25015.9075,
+    "partner_earnings_per_engaged_hour": 126.08262500000001,
+    "orders_per_partner_engaged_hour": 2.32715,
+    "engaged_hours": 198.40884102785773
+  },
+  "FlexDrop, extra drop fee 8": {
+    "fulfilment_cost_per_order": 47.9707,
+    "partner_pay_total": 19986.4375,
+    "partner_earnings_per_engaged_hour": 123.60657499999999,
+    "orders_per_partner_engaged_hour": 2.85525,
+    "engaged_hours": 161.6939673314304
+  },
+  "FlexDrop, extra drop fee 10": {
+    "fulfilment_cost_per_order": 48.013400000000004,
+    "partner_pay_total": 20158.9675,
+    "partner_earnings_per_engaged_hour": 124.806625,
+    "orders_per_partner_engaged_hour": 2.860875,
+    "engaged_hours": 161.52161393676016
+  },
+  "FlexDrop, extra drop fee 12": {
+    "fulfilment_cost_per_order": 48.449725,
+    "partner_pay_total": 20470.465,
+    "partner_earnings_per_engaged_hour": 126.34195,
+    "orders_per_partner_engaged_hour": 2.849075,
+    "engaged_hours": 162.02429201069003
+  },
+  "FlexDrop, extra drop fee 14": {
+    "fulfilment_cost_per_order": 49.23395,
+    "partner_pay_total": 20943.02,
+    "partner_earnings_per_engaged_hour": 128.0562,
+    "orders_per_partner_engaged_hour": 2.82465,
+    "engaged_hours": 163.54553703764444
+  }
+}

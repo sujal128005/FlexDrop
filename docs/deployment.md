@@ -102,7 +102,7 @@ Retention runs as a systemd timer (`deploy/systemd/flexdrop-purge.{service,timer
   one dispatch caller per zone so that zones optimise in parallel without contention.
 * **Rate limiting.** The built-in limiter is per process. Behind several workers, rely on nginx
   `limit_req` for global limits or add a shared-store limiter.
-* **Latency budget.** P95 is about 50–110 ms on the simulated loads. `FLEXDROP_CPSAT_TIME_LIMIT_S`
+* **Latency budget.** P95 is about 50-110 ms on the simulated loads. `FLEXDROP_CPSAT_TIME_LIMIT_S`
   caps the worst case, and the greedy solution is always available.
 
 ## 7. Monitoring and alerting

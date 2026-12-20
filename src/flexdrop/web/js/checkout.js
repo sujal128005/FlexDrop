@@ -1,19 +1,24 @@
 // Student checkout: order -> standard vs flexible delivery -> explicit consent -> live tracking.
+//
+// The phone has a scrolling body and a fixed footer, so the main action is always visible.
+// While tracking, the screen is rebuilt only when something actually changes.
 
+import { swiggyItemId } from './mcp.js';
 import { clear, el, fmtMoney, fmtTime, minutesBetween, shortId, toast } from './util.js';
 
 const STATUS_STEPS = [
   ['PENDING', 'Order received'],
-  ['PLANNED', 'Rider assigned'],
+  ['PLANNED', 'Delivery partner assigned'],
   ['PICKED_UP', 'Picked up'],
   ['DELIVERED', 'Delivered'],
 ];
 
 export class Checkout {
-  constructor(screen, myOrdersBox, engine) {
+  constructor(screen, myOrdersBox, engine, mcp) {
     this.screen = screen;
     this.box = myOrdersBox;
     this.engine = engine;
+    this.mcp = mcp;
     const gates = engine.world.gates || [];
     this.state = {
       step: 'menu',
@@ -22,36 +27,51 @@ export class Checkout {
       storeId: null,
       cart: new Map(),
       order: null,
-      selected: null,
+      selected: 'STANDARD',
       busy: false,
     };
     this.mine = [];
-    engine.onChange(() => this.renderTracking());
+    this.wave = null;
+    this.waveKey = '';
+    engine.onChange(() => this.onEngine());
     this.render();
+    this.refreshWave();
   }
 
   get world() { return this.engine.world; }
 
-  /** Append to the phone screen, flattening arrays and skipping empty parts. */
-  show(...parts) {
-    for (const p of parts.flat(2)) if (p !== null && p !== undefined && p !== false) this.screen.append(p);
-  }
+  get gate() { return this.world.gates?.find((g) => g.id === this.state.gateId); }
 
   stores() {
-    const gate = this.world.gates.find((g) => g.id === this.state.gateId);
+    const gate = this.gate;
     const list = this.world.stores.filter((s) => s.category === this.state.category);
     if (!gate) return list;
     const d = (s) => Math.hypot(s.lat - gate.lat, s.lng - gate.lng);
     return [...list].sort((a, b) => d(a) - d(b));
   }
 
+  /** Replace the screen with a scrolling body and a fixed footer; keep scroll within a step. */
+  paint(body, footer) {
+    const same = this.paintedStep === this.state.step;
+    const top = same ? this.screen.querySelector('.scr-body')?.scrollTop || 0 : 0;
+    this.paintedStep = this.state.step;
+    const flat = (parts) => parts.flat(2).filter((p) => p !== null && p !== undefined && p !== false);
+    const main = el('div', { class: 'scr-body' }, flat(body));
+    clear(this.screen).append(main, el('div', { class: 'scr-foot' }, flat(footer)));
+    main.scrollTop = top;
+    if (!same) {
+      // a new step must be visible even if the page was scrolled down to press the last button
+      const phone = this.screen.closest('.phone');
+      if (phone && phone.getBoundingClientRect().top < 0) phone.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
   render() {
-    clear(this.screen);
     if (!this.world.gates || !this.world.gates.length) {
-      this.show(
+      this.paint([
         el('div', { class: 'app-head' }, el('span', { class: 'title' }, 'Checkout')),
         el('p', { class: 'muted' }, 'The checkout simulator needs the campus world. Start the UI with `flexdrop studio`.'),
-      );
+      ], []);
       return;
     }
     if (this.state.step === 'menu') this.renderMenu();
@@ -59,6 +79,44 @@ export class Checkout {
     else this.renderConfirmed();
   }
 
+  // ------------------------------------------------------------------ Campus Wave
+  async refreshWave() {
+    const gate = this.gate;
+    if (!gate || this.state.step === 'confirmed') return;
+    const key = `${gate.id}|${this.engine.simNow}|${this.engine.orders.size}`;
+    if (key === this.waveKey) return;
+    this.waveKey = key;
+    try {
+      const q = new URLSearchParams({ lat: gate.lat, lng: gate.lng, as_of: this.engine.iso() });
+      if (this.engine.zone) q.set('zone', this.engine.zone);
+      this.wave = await this.engine.api.get(`/v1/waves?${q}`);
+    } catch {
+      this.wave = null;
+    }
+    document.getElementById('wave-banner')?.replaceWith(this.waveBanner());
+  }
+
+  waveBanner() {
+    const w = this.wave;
+    const name = this.gate?.id || 'your block';
+    let title = `Campus Wave · ${name}`;
+    let text = 'Checking what is heading your way…';
+    let live = false;
+    if (w?.waiting_orders) {
+      live = true;
+      title = `Wave forming at ${name}`;
+      const n = w.waiting_orders;
+      text = `${n} order${n > 1 ? 's' : ''} waiting to share a delivery partner${w.join_within_min ? ` · join in the next ${Math.max(1, Math.round(w.join_within_min))} min` : ''}.`;
+    } else if (w?.assigned_orders) {
+      live = true;
+      text = `${w.assigned_orders} order(s) already on the way to your block. Order now and a partner may still add yours.`;
+    } else if (w) {
+      text = 'No wave yet. Choose flexible delivery to start one if neighbours are likely to order.';
+    }
+    return el('div', { class: `wave ${live ? 'live' : ''}`, id: 'wave-banner' }, el('strong', {}, title), el('span', {}, text));
+  }
+
+  // ------------------------------------------------------------------ menu
   renderMenu() {
     const s = this.state;
     const stores = this.stores();
@@ -67,13 +125,13 @@ export class Checkout {
 
     const gateSelect = el(
       'select',
-      { id: 'gate', onchange: (e) => { s.gateId = e.target.value; s.storeId = null; this.render(); } },
+      { id: 'gate', onchange: (e) => { s.gateId = e.target.value; s.storeId = null; this.wave = null; this.waveKey = ''; this.render(); this.refreshWave(); } },
       this.world.gates.map((g) => el('option', { value: g.id, selected: g.id === s.gateId }, `${g.name}${g.on_campus ? '' : ' (off-campus)'}`)),
     );
     const storeSelect = el(
       'select',
       { id: 'store', onchange: (e) => { s.storeId = e.target.value; } },
-      stores.slice(0, 15).map((st) => el('option', { value: st.id, selected: st.id === s.storeId }, st.name)),
+      stores.slice(0, 15).map((st) => el('option', { value: st.id, selected: st.id === s.storeId }, st.locality && s.category === 'FOOD' ? `${st.name} · ${st.locality}` : st.name)),
     );
     const seg = el(
       'div',
@@ -90,7 +148,7 @@ export class Checkout {
         el(
           'div',
           { class: 'qty' },
-          el('button', { 'aria-label': `remove ${item.name}`, onclick: () => this.changeQty(item, -1) }, '-'),
+          el('button', { 'aria-label': `remove ${item.name}`, disabled: qty === 0, onclick: () => this.changeQty(item, -1) }, '-'),
           el('span', {}, String(qty)),
           el('button', { 'aria-label': `add ${item.name}`, onclick: () => this.changeQty(item, 1) }, '+'),
         ),
@@ -98,18 +156,19 @@ export class Checkout {
     });
     const total = [...s.cart.values()].reduce((a, i) => a + i.price * i.qty, 0);
     const count = [...s.cart.values()].reduce((a, i) => a + i.qty, 0);
-    this.show(
-      el('div', { class: 'app-head' }, el('span', { class: 'title' }, this.world.campus ? `Order at ${this.world.campus}` : 'Order on campus'), el('span', { class: 'badge', id: 'phone-clock' }, fmtTime(this.engine.now()))),
-      el('div', { class: 'field' }, el('label', { for: 'gate' }, 'Deliver to'), gateSelect),
-      seg,
-      el('div', { class: 'field' }, el('label', { for: 'store' }, s.category === 'FOOD' ? 'Restaurant (nearest first)' : 'Instamart store'), storeSelect),
-      el('div', {}, items),
-      el(
-        'div',
-        { class: 'cart-bar' },
+    this.paint(
+      [
+        el('div', { class: 'app-head' }, el('span', { class: 'title' }, this.world.campus ? `Order at ${this.world.campus}` : 'Order on campus'), el('span', { class: 'badge', id: 'phone-clock' }, fmtTime(this.engine.now()))),
+        el('div', { class: 'field' }, el('label', { for: 'gate' }, 'Deliver to'), gateSelect),
+        this.waveBanner(),
+        seg,
+        el('div', { class: 'field' }, el('label', { for: 'store' }, s.category === 'FOOD' ? 'Restaurant (nearest first)' : 'Instamart store'), storeSelect),
+        el('div', {}, items),
+      ],
+      [
         el('button', { class: 'btn primary block', id: 'btn-continue', disabled: count === 0 || s.busy, onclick: () => this.placeOrder() },
-          s.busy ? 'Placing your order…' : count ? `Continue · ${count} item(s) · ${fmtMoney(total)}` : 'Add items to continue'),
-      ),
+          s.busy ? 'Checking delivery options…' : count ? `Continue · ${count} item${count > 1 ? 's' : ''} · ${fmtMoney(total)}` : 'Add an item to continue'),
+      ],
     );
   }
 
@@ -128,19 +187,34 @@ export class Checkout {
     this.render();
   }
 
+  /** Build the Swiggy cart over MCP, then ask FlexDrop what it can offer for it. */
   async placeOrder() {
     const s = this.state;
     const store = this.world.stores.find((x) => x.id === (document.getElementById('store')?.value || s.storeId));
-    const gate = this.world.gates.find((g) => g.id === s.gateId);
+    const gate = this.gate;
+    const items = [...s.cart.values()];
+    const food = s.category === 'FOOD';
     s.busy = true;
     this.render();
     try {
-      const payload = this.engine.buildOrder({ store, gate, items: [...s.cart.values()], pastRate: 0.6 });
+      if (food) {
+        await this.mcp.call('food', 'update_food_cart', {
+          restaurantId: store.id,
+          restaurantName: store.name,
+          addressId: gate.id,
+          cartItems: items.map((i) => ({ menu_item_id: swiggyItemId(i.name), quantity: i.qty })),
+        });
+        await this.mcp.call('food', 'get_food_cart', { addressId: gate.id });
+      } else {
+        await this.mcp.call('im', 'update_cart', { selectedAddressId: gate.id, items: items.map((i) => ({ spinId: swiggyItemId(i.name), quantity: i.qty })) });
+        await this.mcp.call('im', 'get_cart');
+      }
+      const payload = this.engine.buildOrder({ store, gate, items, pastRate: 0.6 });
       const order = await this.engine.run(() => this.engine.createOrder(payload));
-      s.order = { ...order, storeName: store.name, gateName: gate.name };
-      s.selected = order.offers.length ? null : 'STANDARD';
+      s.order = { ...order, storeName: store.name, gateName: gate.name, gateId: gate.id, category: s.category };
+      s.selected = 'STANDARD';
       s.step = 'options';
-      this.engine.log(`checkout: order ${shortId(order.id)} placed (${order.offers.length} flexible offer(s))`, 'ok');
+      this.engine.log(`checkout: order ${shortId(order.id)} quoted (${order.offers.length} flexible offer(s))`, 'ok');
     } catch (e) {
       toast(`Order failed: ${e.message}`, 'err');
     } finally {
@@ -149,37 +223,46 @@ export class Checkout {
     }
   }
 
+  // ------------------------------------------------------------------ delivery options
   renderOptions() {
     const s = this.state;
     const o = s.order;
+    const pick = (id) => () => { s.selected = id; this.render(); };
     const std = el(
       'button',
-      { class: `option ${s.selected === 'STANDARD' ? 'selected' : ''}`, onclick: () => { s.selected = 'STANDARD'; this.render(); } },
+      { class: `option ${s.selected === 'STANDARD' ? 'selected' : ''}`, 'aria-pressed': String(s.selected === 'STANDARD'), onclick: pick('STANDARD') },
       el('div', {}, el('div', { class: 'o-title' }, 'Standard delivery'), el('div', { class: 'o-sub' }, `Arrives by ${fmtTime(o.standard_eta)} · ${minutesBetween(o.placed_at, o.standard_eta)} min`)),
       el('span', { class: 'badge' }, 'Fastest'),
     );
     const offers = o.offers.map((off) =>
       el(
         'button',
-        { class: `option ${s.selected === off.offer_id ? 'selected' : ''}`, onclick: () => { s.selected = off.offer_id; this.render(); } },
-        el('div', {}, el('div', { class: 'o-title' }, `Flexible · +${off.extra_minutes} min`), el('div', { class: 'o-sub' }, `Arrives by ${fmtTime(off.flex_eta)} at the latest`)),
+        { class: `option ${s.selected === off.offer_id ? 'selected' : ''}`, 'aria-pressed': String(s.selected === off.offer_id), onclick: pick(off.offer_id) },
+        el('div', {}, el('div', { class: 'o-title' }, `Join the wave · +${off.extra_minutes} min`), el('div', { class: 'o-sub' }, `Arrives by ${fmtTime(off.flex_eta)} at the latest`)),
         el('span', { class: 'reward' }, `Get ${fmtMoney(off.reward)}`),
       ),
     );
     const reasons = {
-      no_economically_viable_offer: 'No flexible option right now: there are not enough nearby orders to combine yours with.',
+      no_economically_viable_offer: 'No wave right now: there are not enough nearby orders to combine yours with, so we do not ask you to wait.',
       flexdrop_disabled: 'Flexible delivery is temporarily unavailable.',
       not_requested: 'Flexible delivery was not requested.',
     };
-    this.show(
-      el('div', { class: 'app-head' }, el('button', { class: 'back', 'aria-label': 'back', onclick: () => this.reset() }, '←'), el('span', { class: 'title' }, 'Delivery options'), el('span', {})),
-      el('p', { class: 'muted small' }, `${o.storeName} → ${o.gateName}`),
-      std,
-      offers,
-      o.offers.length
-        ? el('div', { class: 'why' }, 'Why the reward? If you can wait a little, your rider may combine your order with others heading to your hostel. You get Swiggy rewards; deliveries get cheaper and greener. Your food never waits beyond safe limits.')
-        : el('div', { class: 'why' }, reasons[o.offers_unavailable_reason] || 'Only standard delivery is available.'),
-      el('button', { class: 'btn primary block', id: 'btn-confirm', disabled: !s.selected || s.busy, onclick: () => this.confirm() }, s.busy ? 'Confirming…' : 'Place order'),
+    const chosen = o.offers.find((x) => x.offer_id === s.selected);
+    const label = chosen ? `Place order · wait up to +${chosen.extra_minutes} min · get ${fmtMoney(chosen.reward)}` : 'Place order · standard delivery';
+    this.paint(
+      [
+        el('div', { class: 'app-head' }, el('button', { class: 'back', 'aria-label': 'back', onclick: () => this.reset() }, '←'), el('span', { class: 'title' }, 'Delivery options'), el('span', {})),
+        el('p', { class: 'muted small' }, `${o.storeName} → ${o.gateName}`),
+        this.waveBanner(),
+        std,
+        offers,
+        o.offers.length
+          ? el('div', { class: 'why' },
+            el('strong', {}, 'Why the reward? '), 'One delivery partner can bring several orders to your hostel gate, which costs less per order. You get part of that saving. ',
+            el('br'), el('strong', {}, 'Wait Guarantee: '), 'if we arrive later than the time shown, your reward doubles.')
+          : el('div', { class: 'why' }, reasons[o.offers_unavailable_reason] || 'Only standard delivery is available.'),
+      ],
+      [el('button', { class: 'btn primary block', id: 'btn-confirm', disabled: s.busy, onclick: () => this.confirm() }, s.busy ? 'Placing your order…' : label)],
     );
   }
 
@@ -192,8 +275,12 @@ export class Checkout {
       const pref = await this.engine.run(() => this.engine.choose(s.order.id, offerId));
       const offer = s.order.offers.find((x) => x.offer_id === offerId);
       s.order = { ...s.order, ...pref, chosen: offer || null };
+      const header = { 'X-FlexDrop-Order': s.order.id };
+      if (s.order.category === 'FOOD') await this.mcp.call('food', 'place_food_order', { addressId: s.order.gateId, paymentMethod: 'COD' }, header);
+      else await this.mcp.call('im', 'checkout', { addressId: s.order.gateId, paymentMethod: 'Cash' }, header);
       this.mine.unshift(s.order);
       s.step = 'confirmed';
+      this.signature = '';
       this.engine.log(
         offer
           ? `checkout: student accepted +${offer.extra_minutes} min for ${fmtMoney(offer.reward)} (order ${shortId(s.order.id)})`
@@ -202,71 +289,105 @@ export class Checkout {
       );
       await this.engine.run(() => this.engine.refresh());
       if (!this.engine.auto) {
-        // let simulated time run so the student sees the rider assigned, pick up and deliver
+        // let simulated time run so the student sees the partner assigned, pick up and deliver
         this.engine.setAuto(true);
-        toast('Simulated time is running: 1 minute every 1.5 s. Use ⏸ Pause (top right) to stop it.', 'ok');
+        toast('Simulated time is running: 1 minute every 1.5 s. Use ⏸ Pause (top) to stop it.', 'ok');
       }
     } catch (e) {
-      toast(`Could not record choice: ${e.message}`, 'err');
+      toast(`Could not place the order: ${e.message}`, 'err');
     } finally {
       s.busy = false;
       this.render();
-      this.renderTracking();
     }
   }
 
-  renderConfirmed() {
+  // ------------------------------------------------------------------ tracking
+  live() {
     const o = this.state.order;
     const live = this.engine.orders.get(o.id) || o;
-    const flex = live.mode === 'FLEX';
     const plan = live.plan_id ? this.engine.plans.get(live.plan_id) : null;
+    return { live, plan };
+  }
+
+  renderConfirmed() {
+    const { live, plan } = this.live();
+    const flex = live.mode === 'FLEX';
     const delivered = live.status === 'DELIVERED';
-    this.show(
-      el('div', { class: 'confirm-hero' },
-        el('div', { class: 'big' }, delivered ? '✅' : '🛵'),
-        el('h2', {}, delivered ? 'Delivered!' : 'Order confirmed'),
-        el('p', { class: 'muted' }, flex
-          ? `Arrives between ${fmtTime(live.standard_eta)} and ${fmtTime(live.latest_delivery_at)}`
-          : `Arrives by ${fmtTime(live.standard_eta)}`),
-        flex ? el('span', { class: 'reward' }, `${fmtMoney(live.reward)} reward · ${live.reward_status.toLowerCase()}`) : null,
-      ),
-      this.statusLine(live, plan),
-      this.progress(live, plan),
-      this.timeline(live),
-      this.tripInfo(live, plan),
-      this.planInfo(live),
-      plan && !delivered
-        ? el('button', { class: 'btn block', id: 'btn-watch', onclick: () => this.onWatch?.(plan.partner_id, plan.plan_id) }, `Watch rider ${plan.partner_id} in 3D`)
-        : null,
-      this.clockNote(),
-      el('button', { class: 'btn block', onclick: () => this.reset() }, 'Place another order'),
+    this.signature = this.signatureOf(live, plan);
+    let watch = null;
+    if (!delivered && live.status !== 'CANCELLED') {
+      watch = plan
+        ? el('button', { class: 'btn primary block', id: 'btn-watch', onclick: () => this.onWatch?.(plan.partner_id, plan.plan_id) }, `Watch partner ${plan.partner_id} in 3D`)
+        : el('button', { class: 'btn block', id: 'btn-watch', disabled: true }, 'Watch in 3D · waiting for a delivery partner');
+    }
+    this.paint(
+      [
+        el('div', { class: 'confirm-hero' },
+          el('div', { class: 'big' }, el('img', { src: delivered ? 'img/done.svg' : 'img/partner.svg', alt: '' })),
+          el('h2', {}, delivered ? 'Delivered!' : 'Order confirmed'),
+          el('p', { class: 'muted' }, delivered
+            ? `Promised by ${fmtTime(flex ? live.latest_delivery_at : live.standard_eta)}`
+            : flex
+              ? `Arrives by ${fmtTime(live.latest_delivery_at)} at the latest`
+              : `Arrives by ${fmtTime(live.standard_eta)}`),
+          flex && !delivered ? el('span', { class: 'reward' }, `${fmtMoney(live.reward)} reward on delivery`) : null,
+        ),
+        this.statusLine(live, plan),
+        this.progress(live, plan),
+        delivered && flex ? this.receipt(live, plan) : this.timeline(live),
+        this.tripInfo(live, plan),
+        this.clockNote(),
+      ],
+      [watch, el('button', { class: delivered ? 'btn primary block' : 'btn block', onclick: () => this.reset() }, 'Place another order')],
     );
   }
 
-  /** One-line, plain-language status for the student. */
+  signatureOf(order, plan) {
+    return [order.status, order.reward, order.reward_status, plan?.plan_id, plan?.version, Boolean(this.engine.auto)].join('|');
+  }
+
   statusLine(order, plan) {
     const drop = plan?.stops.find((st) => st.order_id === order.id && st.type === 'DROP');
     const pickup = plan?.stops.find((st) => st.order_id === order.id && st.type === 'PICKUP');
     let text;
     if (order.status === 'DELIVERED') text = `Delivered${drop ? ` at ${fmtTime(drop.eta)}` : ''}. Enjoy your meal!`;
     else if (order.status === 'CANCELLED') text = 'This order was cancelled.';
-    else if (order.status === 'PICKED_UP') text = `Your rider has your order and is on the way · arrives ~${fmtTime(drop?.eta || order.latest_delivery_at)}`;
-    else if (plan) text = `Rider ${plan.partner_id} assigned · picking up at ~${fmtTime(pickup?.eta || plan.start_at)}, at your hostel ~${fmtTime(drop?.eta || order.latest_delivery_at)}`;
-    else if (order.mode === 'FLEX') text = 'FlexDrop is looking for nearby orders to combine with yours. A rider is assigned within your approved window.';
-    else text = 'The restaurant is preparing your food. A rider is assigned just in time for pickup.';
+    else if (order.status === 'PICKED_UP') text = `Your delivery partner has your order · arrives about ${fmtTime(drop?.eta || order.latest_delivery_at)}`;
+    else if (plan) text = `Partner ${plan.partner_id} assigned · pickup about ${fmtTime(pickup?.eta || plan.start_at)}, at your hostel about ${fmtTime(drop?.eta || order.latest_delivery_at)}`;
+    else if (order.mode === 'FLEX') text = 'Looking for nearby orders to ride with yours. A partner is assigned within your approved window.';
+    else text = 'The restaurant is preparing your food. A partner is assigned in time for pickup.';
     return el('div', { class: `status-line status-${order.status}` }, text);
   }
 
   progress(order, plan) {
+    return el('div', { class: 'progress' }, el('span', { id: 'track-bar', style: `width:${this.fraction(order, plan)}%` }));
+  }
+
+  fraction(order, plan) {
+    if (order.status === 'DELIVERED') return 100;
     const drop = plan?.stops.find((st) => st.order_id === order.id && st.type === 'DROP');
     const start = Date.parse(order.placed_at);
     const end = Date.parse(drop?.eta || order.latest_delivery_at);
-    const frac = order.status === 'DELIVERED' ? 1 : Math.max(0.03, Math.min(0.97, (this.engine.simNow - start) / Math.max(60000, end - start)));
-    const bar = el('div', { class: 'progress' }, el('span', { style: `width:${(frac * 100).toFixed(0)}%` }));
-    return bar;
+    return Math.round(100 * Math.max(0.03, Math.min(0.97, (this.engine.simNow - start) / Math.max(60000, end - start))));
   }
 
-  /** The rider's trip: every pickup and drop in order, with this student's stop marked. */
+  /** What the student approved, what was actually used, and what they got back. */
+  receipt(order, plan) {
+    const used = plan?.flex_allocation[order.id] ?? 0;
+    const drop = plan?.stops.find((st) => st.order_id === order.id && st.type === 'DROP');
+    const late = drop && Date.parse(drop.eta) > Date.parse(order.latest_delivery_at);
+    const others = plan ? plan.order_ids.length - 1 : 0;
+    const row = (k, v) => el('div', { class: 'r-row' }, el('span', {}, k), el('strong', {}, v));
+    return el('div', { class: 'receipt' },
+      el('div', { class: 'trip-title' }, 'Your flexibility receipt'),
+      row('Extra time you approved', `${order.max_extra_wait} min`),
+      row('Extra time actually used', `${used.toFixed(1)} min`),
+      row('Orders sharing your partner', others > 0 ? String(others) : 'none this time'),
+      row(late ? 'Reward (doubled: Wait Guarantee)' : 'Reward', fmtMoney(order.reward)),
+    );
+  }
+
+  /** The partner's trip: every pickup and drop in order, with this student's stop marked. */
   tripInfo(order, plan) {
     if (!plan) return null;
     const name = (st) => {
@@ -276,11 +397,11 @@ export class Checkout {
       return this.world.gates.find(match)?.name || 'Drop point';
     };
     return el('div', { class: 'trip' },
-      el('div', { class: 'trip-title' }, plan.order_ids.length > 1 ? `Shared trip · ${plan.order_ids.length} orders` : 'Trip'),
+      el('div', { class: 'trip-title' }, plan.order_ids.length > 1 ? `Shared trip · ${plan.order_ids.length} orders` : 'Your trip'),
       el('ol', {}, plan.stops.map((st) => el('li', { class: st.order_id === order.id ? 'mine' : '' },
         el('span', { class: `tag ${st.type === 'PICKUP' ? 'pick' : 'drop'}` }, st.type === 'PICKUP' ? 'Pickup' : 'Drop'),
-        el('span', {}, `${name(st)}${st.order_id === order.id ? ' (your order)' : ''}`),
-        el('span', { class: 'muted' }, fmtTime(st.eta)),
+        el('span', { class: 'place' }, `${name(st)}${st.order_id === order.id ? ' (you)' : ''}`),
+        el('span', { class: 'muted time' }, fmtTime(st.eta)),
       ))),
     );
   }
@@ -289,7 +410,7 @@ export class Checkout {
     if (this.engine.auto) return el('p', { class: 'muted small center' }, 'Simulated time runs fast: 1 minute every 1.5 seconds.');
     return el('div', { class: 'why' },
       'Simulated time is paused, so your order will not move. ',
-      el('button', { class: 'linkish', onclick: () => { this.engine.setAuto(true); this.render(); } }, 'Resume time'),
+      el('button', { class: 'linkish', onclick: () => this.engine.setAuto(true) }, 'Resume time'),
     );
   }
 
@@ -301,33 +422,39 @@ export class Checkout {
     );
   }
 
-  planInfo(order) {
-    if (!order.plan_id) return null; // the status line already explains the wait
-    const plan = this.engine.plans.get(order.plan_id);
-    if (!plan) return null;
-    const others = plan.order_ids.length - 1;
-    const used = plan.flex_allocation[order.id] || 0;
-    return el('div', { class: 'why' },
-      `Rider ${plan.partner_id}. `,
-      others > 0 ? `Your rider is also carrying ${others} other order(s) on this trip. ` : 'Your order travels on its own. ',
-      order.mode === 'FLEX' ? `FlexDrop used ${used.toFixed(1)} of your ${order.max_extra_wait} flexible minutes.` : '',
-    );
-  }
-
-  renderTracking() {
-    if (this.state.step === 'confirmed') this.render();
+  onEngine() {
+    if (this.state.step === 'confirmed') {
+      const { live, plan } = this.live();
+      if (this.signatureOf(live, plan) !== this.signature) {
+        if (live.status !== this.trackedStatus && this.trackedStatus) this.mcp.call('food', 'track_food_order', { orderId: live.id });
+        this.trackedStatus = live.status;
+        this.renderConfirmed();
+      } else {
+        const bar = document.getElementById('track-bar');
+        if (bar) bar.style.width = `${this.fraction(live, plan)}%`;
+      }
+    } else {
+      this.refreshWave();
+    }
     const clock = document.getElementById('phone-clock');
     if (clock) clock.textContent = fmtTime(this.engine.now());
+    this.renderMine();
+  }
+
+  renderMine() {
+    const rows = this.mine.slice(0, 6).map((m) => ({ m, o: this.engine.orders.get(m.id) || m }));
+    const key = rows.map(({ o }) => `${o.id}${o.status}${o.reward}`).join('|');
+    if (key === this.mineKey) return;
+    this.mineKey = key;
     clear(this.box);
-    if (!this.mine.length) {
+    if (!rows.length) {
       this.box.append(el('p', { class: 'muted' }, 'No orders yet.'));
       return;
     }
-    for (const mineOrder of this.mine.slice(0, 6)) {
-      const o = this.engine.orders.get(mineOrder.id) || mineOrder;
+    for (const { m, o } of rows) {
       this.box.append(
         el('div', { class: 'my-order' },
-          el('div', { class: 'row' }, el('strong', {}, `${mineOrder.storeName} → ${mineOrder.gateName}`), el('span', { class: `badge status-${o.status}` }, o.status.replace('_', ' '))),
+          el('div', { class: 'row' }, el('strong', {}, `${m.storeName} → ${m.gateName}`), el('span', { class: `badge status-${o.status}` }, o.status.replace('_', ' '))),
           el('div', { class: 'row muted' },
             el('span', {}, o.mode === 'FLEX' ? `Flexible +${o.max_extra_wait} min · ${fmtMoney(o.reward)}` : 'Standard'),
             el('span', {}, `by ${fmtTime(o.latest_delivery_at)}`)),
@@ -337,7 +464,10 @@ export class Checkout {
   }
 
   reset() {
-    Object.assign(this.state, { step: 'menu', cart: new Map(), order: null, selected: null });
+    Object.assign(this.state, { step: 'menu', cart: new Map(), order: null, selected: 'STANDARD' });
+    this.trackedStatus = null;
+    this.waveKey = '';
     this.render();
+    this.refreshWave();
   }
 }

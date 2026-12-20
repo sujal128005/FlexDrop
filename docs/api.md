@@ -24,8 +24,8 @@ Error codes: `unauthenticated` (401), `forbidden` (403), `not_found` (404), `con
 
 | Method & path | Role | Purpose |
 |---|---|---|
-| `GET /health` | — | Liveness |
-| `GET /ready` | — | Readiness (DB ping, loaded model versions) |
+| `GET /health` | n/a | Liveness |
+| `GET /ready` | n/a | Readiness (DB ping, loaded model versions) |
 | `POST /v1/stores` | dispatch | Create or update a restaurant or Instamart store |
 | `GET /v1/stores/{id}` | dispatch, checkout | Read a store |
 | `POST /v1/partners` | dispatch | Create or update partner location, availability, vehicle |
@@ -45,7 +45,7 @@ Error codes: `unauthenticated` (401), `forbidden` (403), `not_found` (404), `con
 | `GET /v1/metrics?window_hours=24` | analyst, dispatch | KPIs |
 | `GET /v1/admin/kill-switch` | admin | Kill-switch state |
 | `POST /v1/admin/kill-switch` | admin | Enable or disable FlexDrop |
-| `GET /app/` | — | FlexDrop Studio UI (static; it authenticates with an API key) |
+| `GET /app/` | n/a | FlexDrop Studio UI (static; it authenticates with an API key) |
 | `GET /metrics/prometheus` | analyst, admin (or public if `FLEXDROP_PROMETHEUS_PUBLIC=true`) | Prometheus exposition |
 
 ### POST /v1/orders
@@ -145,13 +145,13 @@ its window; check `lateness`). With `dry_run: true`, plans are computed but noth
 
 | `type` | Required | Effect |
 |---|---|---|
-| `DISPATCH_ACCEPTED` | — | `PROPOSED → ACCEPTED` |
-| `DISPATCH_REJECTED` | — | Plan `REJECTED`; orders back to `PENDING`; partner `IDLE` |
+| `DISPATCH_ACCEPTED` | n/a | `PROPOSED → ACCEPTED` |
+| `DISPATCH_REJECTED` | n/a | Plan `REJECTED`; orders back to `PENDING`; partner `IDLE` |
 | `PICKED_UP` | `order_id` | Order `PICKED_UP`; plan `IN_PROGRESS` |
 | `DELIVERED` | `order_id` | Order `DELIVERED`; flexible reward `CREDITED`; plan `COMPLETED` when all orders are terminal (partner `IDLE`) |
 | `ORDER_CANCELLED` | `order_id` | Allowed only before pickup; pending reward `FORFEITED`; CRE re-plans the rest |
 | `PREP_DELAY` | `order_id`, `new_ready_at` | CRE: `UNCHANGED`, `RESEQUENCED` (new version), `SPLIT` (orders released), `RELEASED_ALL` |
-| `PARTNER_UNAVAILABLE` | — | Un-picked orders released; on-board orders `AT_RISK`; partner `OFFLINE` |
+| `PARTNER_UNAVAILABLE` | n/a | Un-picked orders released; on-board orders `AT_RISK`; partner `OFFLINE` |
 
 Response: `{"plan": PlanOut, "action": "...", "released_order_ids": [...], "at_risk_order_ids": [...]}`.
 Events on terminal plans (`COMPLETED`, `REJECTED`, `CANCELLED`) return 409.

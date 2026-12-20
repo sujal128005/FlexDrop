@@ -94,6 +94,36 @@ def _cmd_robustness(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_mcp_demo(args: argparse.Namespace) -> int:
+    """Read-only discovery on Swiggy (--live); the full order journey only against the sandbox."""
+    from flexdrop.swiggy.client import LIVE_BASE, SwiggyMCPClient, sign_in
+
+    client = SwiggyMCPClient(LIVE_BASE, sign_in()) if args.live else SwiggyMCPClient(args.url)
+    addresses = client.call("food", "get_addresses")["addresses"]
+    if not addresses:
+        print("no saved address on this account")
+        return 1
+    address_id = addresses[0]["id"]
+    found = client.call("food", "search_restaurants", {"query": args.query, "addressId": address_id})
+    restaurants = found.get("restaurants", [])
+    for r in restaurants[:5]:
+        print(f"  {r['name']}  {r.get('distanceKm', '?')} km")
+    if not args.live and restaurants:
+        rid = restaurants[0]["id"]
+        menu = client.call(
+            "food", "search_menu", {"query": "*", "restaurantIdOfAddedItem": rid, "addressId": address_id}
+        )
+        line = {"menu_item_id": menu["items"][0]["menu_item_id"], "quantity": 1}
+        client.call("food", "update_food_cart", {"restaurantId": rid, "cartItems": [line], "addressId": address_id})
+        client.call("food", "get_food_cart", {"addressId": address_id})
+        placed = client.call("food", "place_food_order", {"addressId": address_id, "paymentMethod": "COD"})
+        print(f"sandbox order {placed['orderId']}: {placed['status']}")
+        client.call("food", "track_food_order", {"orderId": placed["orderId"]})
+    for c in client.trace:
+        print(f"{'ok ' if c.ok else 'ERR'} {c.server}.{c.tool}  {c.ms:.0f} ms")
+    return 0
+
+
 def _cmd_studio(args: argparse.Namespace) -> int:
     import os
 
@@ -251,6 +281,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--time-limit", type=float, default=1.0)
     s.set_defaults(func=_cmd_robustness)
 
+    s = sub.add_parser("mcp-demo", help="run the Food journey over MCP (sandbox, or --live on localhost)")
+    s.add_argument("--url", default="http://127.0.0.1:8000/sandbox/mcp", help="sandbox base URL (flexdrop studio)")
+    s.add_argument("--live", action="store_true", help="sign in to Swiggy and run read-only discovery")
+    s.add_argument("--query", default="biryani")
+    s.set_defaults(func=_cmd_mcp_demo)
     s = sub.add_parser("studio", help="browser prototype: seeded campus world + UI at /app/")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8000)
