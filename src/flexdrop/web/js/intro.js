@@ -8,10 +8,11 @@
   const force = query.has('intro');
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!force && (query.has('nointro') || calm || navigator.webdriver)) { box.remove(); return; }
-  // first visit on this device: a slower, fuller version (about 8 s); after that the quick one (about 5 s)
+  // first visit on this device: the fuller version (about 5 s); after that a quick one (under 3 s). Never longer than the cap below.
   let first = true;
   try { first = localStorage.getItem('fd-seen') !== '1'; localStorage.setItem('fd-seen', '1'); } catch { /* storage blocked */ }
-  const slow = first ? 1.6 : 1;
+  const slow = first ? 0.9 : 0.5; // < 1 means faster
+  const cap = first ? 4800 : 2600; // hard limit in ms from page load, whatever the machine does
   const hold = force && query.has('at') ? Number(query.get('at')) : null;
   let done = false;
   let scene = null;
@@ -60,7 +61,8 @@
     if (hold === null) setTimeout(close, 1700);
   };
   // never keep anyone waiting if the 3D scene cannot start
-  const fallback = setTimeout(() => { if (!scene) showLogo(); }, 7000);
+  const fallback = setTimeout(() => { if (!scene) showLogo(); }, 2500);
+  if (hold === null) setTimeout(close, cap);
 
   async function play(withGesture) {
     const mine = ++run;

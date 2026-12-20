@@ -22,7 +22,7 @@ listed here so it can be reviewed and changed.
 | A13 | Time zone for time-of-day features | IST (UTC+5:30) | `TravelParams.tz_offset_min` |
 | A14 | Deployment levels | L1 same-category groups ≤ 3; L2 cross-category; L3 groups ≤ 4 + insertion into unstarted routes | `EngineConfig.for_level` |
 | A15 | Same-gate handover: a second drop within 50 m of the previous one takes less time | 1.0 min instead of a full drop service; effect isolated in [SENSITIVITY.md](../reports/SENSITIVITY.md) | `TravelParams.same_gate_service_min` |
-| A16 | Delivery times are estimates; a late arrival does not change the reward (no double payout is promised) | ×1 | `FlexParams.late_reward_multiplier` |
+| A16 | Delivery times are estimates, with no extra payout for a late arrival. The reward is paid only when the trip actually carried another order; a solo trip earns none. (The simulation still pays it on every flexible order, so its costs are slightly conservative.) | ×1 | `FlexParams.late_reward_multiplier` |
 | A17 | Minimum reward offered | ₹3 | `FlexParams.reward_min` |
 
 ## Simulation assumptions

@@ -312,11 +312,12 @@ class DispatchService:
                 order.status = "DELIVERED"
                 order.delivered_at = at
                 if order.mode == "FLEX":
-                    if (
-                        to_minutes(at) > to_minutes(order.promised_at) + order.max_extra_wait + 1e-6
-                    ):  # Wait Guarantee: we were late, so the reward is multiplied
-                        order.reward = order.reward * self.cfg.flex.late_reward_multiplier
-                    order.reward_status = "CREDITED"
+                    # the reward is earned by sharing: it is paid only when this trip carried another order too
+                    shared = sum(1 for o in orders.values() if o is not None and o.status != "CANCELLED") >= 2
+                    if shared:
+                        order.reward_status = "CREDITED"
+                    else:
+                        order.reward, order.reward_status = 0.0, "NOT_EARNED"
                 partner.lat, partner.lng = order.drop_lat, order.drop_lng
                 if all(o is None or o.status in ("DELIVERED", "CANCELLED") for o in orders.values()):
                     plan.status = "COMPLETED"

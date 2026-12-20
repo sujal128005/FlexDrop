@@ -112,7 +112,7 @@ export class Results {
       ));
       this.container.append(el('div', { class: 'card', style: 'margin-bottom:16px' },
         el('h3', {}, 'Robustness: the same test on five other random scenarios (mean ± std)'),
-        el('p', { class: 'muted small' }, 'The cards above are one scenario, so they differ a little from these averages. Across scenarios the cost saving stays in the same range and on-time stays within about one point of today\'s dispatch.'),
+        el('p', { class: 'muted small' }, 'The cards above are one scenario (seed 42), so they differ from these averages. Across scenarios the cost saving is steady. On-time is about level on average but varies by a few points from run to run (see the spread in the table), so we treat it as a number to protect in the pilot, not a promise.'),
         el('div', { class: 'table-wrap' }, el('table', { class: 'table' },
           el('thead', {}, el('tr', {}, el('th', {}, 'Policy'), el('th', {}, 'Cost vs independent'), el('th', {}, 'On-time vs independent'), el('th', {}, 'Coordinated'))),
           el('tbody', {}, body)))));

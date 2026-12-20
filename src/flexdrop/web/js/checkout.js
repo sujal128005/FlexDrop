@@ -240,6 +240,7 @@ export class Checkout {
       s.order = { ...order, storeName: store.name, gateName: gate.name, gateId: gate.id, category: s.category };
       s.selected = 'STANDARD';
       s.step = 'options';
+      this.engine.holdTime = true; // freeze simulated time until the student has chosen
       this.engine.log(`checkout: order ${shortId(order.id)} quoted (${order.offers.length} flexible offer(s))`, 'ok');
     } catch (e) {
       toast(`Order failed: ${e.message}`, 'err');
@@ -284,7 +285,7 @@ export class Checkout {
         offers,
         o.offers.length
           ? el('div', { class: 'why' },
-            el('strong', {}, 'Why the reward? '), 'One delivery partner can bring several orders to your hostel gate, which costs less per order. You get part of that saving. ',
+            el('strong', {}, 'Why the reward? '), 'One delivery partner can bring several orders to your hostel gate, which costs less per order. You get part of that saving, paid when your trip is actually shared. ',
             el('br'), el('strong', {}, 'About the times: '), 'they are estimates and can move a few minutes with traffic or the restaurant. You can always choose standard delivery.')
           : el('div', { class: 'why' }, reasons[o.offers_unavailable_reason] || 'Only standard delivery is available.'),
       ],
@@ -306,6 +307,7 @@ export class Checkout {
       else await this.mcp.call('im', 'checkout', { addressId: s.order.gateId, paymentMethod: 'Cash' }, header);
       this.mine.unshift(s.order);
       s.step = 'confirmed';
+      this.engine.holdTime = false;
       this.signature = '';
       this.engine.log(
         offer
@@ -320,6 +322,15 @@ export class Checkout {
         toast('Simulated time is running: 1 minute every 1.5 s. Use ⏸ Pause (top) to stop it.', 'ok');
       }
     } catch (e) {
+      if (/before the order is planned|already recorded/.test(e.message)) {
+        // the quote went stale: build a fresh one instead of leaving the student stuck
+        toast('Your quote had expired, so we refreshed it. Please choose again.', 'ok');
+        s.busy = false;
+        this.engine.holdTime = false;
+        await this.placeOrder();
+        return;
+      }
+      this.engine.holdTime = false;
       toast(`Could not place the order: ${e.message}`, 'err');
     } finally {
       s.busy = false;
@@ -356,7 +367,7 @@ export class Checkout {
             : flex
               ? `Expected by ${fmtTime(live.standard_eta)}, latest ${fmtTime(live.latest_delivery_at)}`
               : `Expected by about ${fmtTime(live.standard_eta)}`),
-          flex && !delivered ? el('span', { class: 'reward' }, `${fmtMoney(live.reward)} reward on delivery`) : null,
+          flex && !delivered ? el('span', { class: 'reward' }, `${fmtMoney(live.reward)} reward if your trip is shared`) : null,
         ),
         this.statusLine(live, plan),
         this.progress(live, plan),
@@ -420,10 +431,10 @@ export class Checkout {
       row('Arrival', late ? `Later than the window (${verdict})` : verdict, late ? 'late' : 'ok'),
       row('Extra wait you needed', used < 0.5 ? 'none' : `${used.toFixed(1)} min`),
       row('Other orders on your trip', others > 0 ? String(others) : 'none this time'),
-      row('Reward', fmtMoney(order.reward)),
+      row('Reward', others > 0 ? fmtMoney(order.reward) : 'none (no shared trip)'),
       el('p', { class: 'muted small r-note' }, others > 0
         ? 'You shared a delivery partner, so one trip served more than one order. Your reward is your share of that saving.'
-        : 'Nobody else ordered nearby this time, so you were not made to wait. The reward is for keeping your window open: that is what lets the planner build shared trips when neighbours do order. Times are estimates and can move a few minutes with traffic or the restaurant.'),
+        : 'Nobody else ordered nearby this time, so there was nothing to share. You were not made to wait and no reward is paid. Times are estimates and can move a few minutes with traffic or the restaurant.'),
     );
   }
 
@@ -504,6 +515,7 @@ export class Checkout {
   }
 
   reset() {
+    this.engine.holdTime = false;
     Object.assign(this.state, { step: 'menu', cart: new Map(), order: null, selected: 'STANDARD' });
     this.trackedStatus = null;
     this.waveKey = '';

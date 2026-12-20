@@ -219,7 +219,9 @@ export class Engine {
           this.reported.add(key);
           order.status = type === 'PICKED_UP' ? 'PICKED_UP' : 'DELIVERED';
           if (type === 'DELIVERED' && order.mode === 'FLEX') {
-            this.log(`order ${shortId(order.id)} delivered; ₹${order.reward} reward credited`, 'ok');
+            this.log(plan.order_ids.length > 1
+              ? `order ${shortId(order.id)} delivered on a shared trip; ₹${order.reward} reward credited`
+              : `order ${shortId(order.id)} delivered solo; no one to share with, so no reward`, 'ok');
           }
         } catch (e) {
           this.reported.add(key);
@@ -233,6 +235,8 @@ export class Engine {
   /** Advance the simulated clock minute by minute. */
   tick(minutes = 1, withDemand = false) {
     return this.run(async () => {
+      // while a student is still choosing, time stands still so their order cannot be planned under them
+      if (this.holdTime) return;
       for (let i = 0; i < minutes; i += 1) {
         this.simNow += 60000;
         if (withDemand) await this.generateOrders(poisson(this.demandRate));
