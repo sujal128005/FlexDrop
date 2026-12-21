@@ -16,6 +16,8 @@
   const hold = force && query.has('at') ? Number(query.get('at')) : null;
   let done = false;
   let scene = null;
+  let armed = false;
+  let startedAt = 0;
   let run = 0; // bumped on every (re)start so an old loop stops
   let stopSound = () => {};
   const close = () => {
@@ -73,18 +75,29 @@
     scene.render(0); // compile shaders before the clock starts
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     if (done || mine !== run) return;
-    import('./intro_sound.js').then(async (m) => {
+    // get the sound ready first so nothing is built while the scooter is moving
+    try {
+      const m = await import('./intro_sound.js');
       const stop = wantSound ? await m.playIntroSound(undefined, slow) : null;
       if (done || mine !== run) { stop?.(); return; }
       stopSound = stop || (() => {});
       setSoundIcon(Boolean(stop));
-    }).catch(() => {});
+      if (!stop && wantSound && !armed) {
+        // the browser blocked sound: the first click, tap or key press turns it on (and replays from the start)
+        armed = true;
+        const unlock = () => { armed = false; if (!done && performance.now() - startedAt < 2500) { box.classList.remove('show-mark'); play(true); } };
+        for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, unlock, { once: true, passive: true });
+      }
+    } catch { /* no sound */ }
+    if (done || mine !== run) return;
+    startedAt = performance.now();
+    box.classList.add('ready');
     let t = 0;
     let last = null;
     const frame = (now) => {
       if (done || mine !== run) return;
       // step by real time, but never jump: a slow frame stretches the animation instead of skipping it
-      t += last === null ? 0 : Math.min((now - last) / 1000, 0.05) / slow;
+      t += last === null ? 0 : Math.min((now - last) / 1000, 0.07) / slow;
       last = now;
       scene.render(Math.min(t, LENGTH));
       if (t >= LENGTH - 0.2 && !box.classList.contains('show-mark')) showLogo();

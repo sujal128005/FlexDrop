@@ -21,3 +21,6 @@
 .intro-btn.sound.muted .on { display: none; }
 .intro-btn.sound.muted .off { display: inline; }
 .intro-btn.skip { padding: 0 16px; }
+.intro-load { position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px 0 0 -42px; animation: intro-breathe 1s ease-in-out infinite alternate; transition: opacity .25s; }
+#intro.ready .intro-load, #intro.show-mark .intro-load { opacity: 0; }
+@keyframes intro-breathe { from { transform: scale(.94); } to { transform: scale(1.06); } }

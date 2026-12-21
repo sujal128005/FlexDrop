@@ -225,9 +225,9 @@ function studio(renderer) {
 
 export function createIntro(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.NoToneMapping;
 
   const scene = new THREE.Scene();
@@ -238,7 +238,7 @@ export function createIntro(canvas) {
   const key = new THREE.DirectionalLight('#ffffff', 1.25);
   key.position.set(-3, 9, 6);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(1024, 1024);
   key.shadow.radius = 6;
   Object.assign(key.shadow.camera, { left: -9, right: 9, top: 7, bottom: -5 });
   scene.add(key);
