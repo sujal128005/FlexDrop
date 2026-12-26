@@ -85,7 +85,7 @@ def install_web_ui(app: FastAPI) -> None:
 
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:
-        return RedirectResponse(url="/app/")
+        return RedirectResponse(url="/app/", status_code=302)
 
     @app.get("/app/session", include_in_schema=False)
     def demo_session(request: Request) -> JSONResponse:

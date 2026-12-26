@@ -75,7 +75,7 @@ def test_studio_session_and_seeded_world(studio) -> None:  # noqa: ANN001
 def test_ui_is_served_with_strict_csp(studio) -> None:  # noqa: ANN001
     client, _ = studio
     root = client.get("/", follow_redirects=False)
-    assert root.status_code == 307 and root.headers["location"] == "/app/"
+    assert root.status_code == 302 and root.headers["location"] == "/app/"
     page = client.get("/app/")
     assert page.status_code == 200 and "FlexDrop Studio" in page.text
     csp = page.headers["Content-Security-Policy"]
