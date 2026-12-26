@@ -9,4 +9,4 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - run: curl -fsS --max-time 60 https://flexdrop.onrender.com/health || true
+      - run: curl -fsS --max-time 60 https://flexdrop-2qdf.onrender.com/health || true
