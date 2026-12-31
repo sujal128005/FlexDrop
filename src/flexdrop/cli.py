@@ -144,7 +144,6 @@ def _cmd_studio(args: argparse.Namespace) -> int:
     url = f"http://{args.host}:{args.port}/app/"
     print(f"FlexDrop Studio: open {url}")
     print(f"(session API key for scripts: {world.api_key})")
-    _keep_warm()
     try:
         uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
     finally:
